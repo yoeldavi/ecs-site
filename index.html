@@ -654,7 +654,7 @@ const COURSE = [
   { n: 4, he: 'ALU, לוגיקה סדרתית וזיכרון', en: 'Math & Memory', ready: true, topics: ['בניית ALU וקווי בקרה', 'Flip-Flops ו-DFF', 'Registers ו-RAM', 'שעון ולוגיקה סדרתית'] },
   { n: 5, he: 'Assembly I: פון נוימן ו-MIPS', en: 'Assembly I', ready: true, topics: ['פון נוימן לעומק', 'שיטות מיעון (Addressing)', 'פקודות MIPS ו-Registers', 'Pseudo-instructions'] },
   { n: 6, ready: true, he: 'Assembly II: פרוצדורות ו-Stack', en: 'Assembly II', topics: ['System calls', 'פרוצדורות ו-Calling convention', 'Stack ו-Heap', 'מערכים ומבנים'] },
-  { n: 7, he: 'ארכיטקטורת MIPS: Datapath ובקרה', en: 'CPU Architecture', topics: ['Datapath של מעבד Single-cycle', 'קווי בקרה (Control lines)', 'השלבים IF · RR · EX · MEM · WB', 'קידוד פקודות R/I/J'] },
+  { n: 7, ready: true, he: 'ארכיטקטורת MIPS: Datapath ובקרה', en: 'CPU Architecture', topics: ['Datapath של מעבד Single-cycle', 'קווי בקרה (Control lines)', 'השלבים IF · RR · EX · MEM · WB', 'קידוד פקודות R/I/J'] },
   { n: 8, he: 'ביצועי CPU ו-Pipeline', en: 'CPU Performance', topics: ['CPI, זמן ריצה ו-Speedup', 'Pipeline', 'Data / Control / Structural Hazards', 'Forwarding ו-Stalls'] },
   { n: 9, he: 'התקנים חיצוניים: BUS ו-I/O', en: 'External Devices', topics: ['סוגי BUS', 'Programmed I/O, Interrupts ו-DMA', 'MMIO', 'Interrupt handlers'] },
   { n: 10, he: 'אחסון משני, Cache ופורטים', en: 'Storage & Cache', topics: ['דיסק מגנטי ו-SSD', 'Parity, CRC וקודים לתיקון שגיאות', 'Cache ו-Hit rate', 'פורטים'] },
@@ -5314,7 +5314,656 @@ const LECTURE_6 = {
 };
 
 
-const CONTENT = { 1: LECTURE_1, 2: LECTURE_2, 3: LECTURE_3, 4: LECTURE_4, 5: LECTURE_5, 6: LECTURE_6 };
+const L7_RAW = [
+ [1,'CPU Architecture','ארכיטקטורת CPU: מה יש בתוך הקופסה?',['CPU'],'',  '',
+  'זו הרצאה 7, והיא מסיימת את הסיפור מהתוכנה אל החומרה.',
+  'בחצי הראשון נראה איך Assembly הופך לקובץ שאפשר להריץ.',
+  'בחצי השני נפתח את ה-CPU ונראה איך הוא מפענח ומבצע כל פקודה.',
+  'שקף כותרת: "Lecture 7: CPU Architecture" והשאלה "What\'s inside the box?!".'],
+ [2,'Our Objective Today','המטרה להיום',[],'','',
+  'השקף ריק כמעט, ומשמש כפתיח למפה של ההרצאה.',
+  'המטרה היא לחבר בין מה שכתבנו ב-Assembly לבין הרכיבים הפיזיים שמריצים אותו.',
+  'בסוף ההרצאה תוכלו להסביר מה קורה ב-CPU מרגע שהפקודה נשלפת ועד שהתוצאה נכתבת.',
+  'שקף עם כותרת "Our Objective Today" ותמונה שלא מכילה טקסט נוסף.'],
+ [3,'Today’s Agenda','סדר היום',[],'','',
+  'ההרצאה בנויה משלושה חלקים: קוד מכונה עם §beq§ ו-§jump§, קומפילציה ברמה נמוכה, וארכיטקטורת CPU.',
+  'החלק השני מכסה קבצי מקור מרובים, מבנה קובץ ההרצה, ה-Assembler וה-Linker.',
+  'החלק השלישי מכסה את מחזורי המכונה, ה-Data Paths, ה-Control Paths ומימוש שניהם.',
+  'רשימה ממוספרת: 1 Machine Code, 2 Low-Level Compilation (A עד D), 3 CPU Architecture (A עד E).'],
+ [4,'Part 1: Machine Code Continued','חלק 1: קוד מכונה, המשך',[],'beqjump','',
+  'חוזרים לקוד המכונה מההרצאה הקודמת.',
+  'הפעם נשלים את הפורמטים של פקודות הסתעפות וקפיצה.',
+  'נראה איך ה-CPU מחשב את ה-§PC§ הבא.',
+  'שקף כותרת של חלק 1.'],
+ [5,'Machine Code: Branch & Jump','קוד מכונה: הסתעפות וקפיצה',['I-Type','J-type','offset','address'],'beqjump','jump',
+  '§beq§ ו-§bne§ הן פקודות I-type: יש בהן §opcode, rs, rt§ ו-**immediate** של 16 ביט שהוא offset.',
+  '§j§ ו-§jal§ הן J-type: יש בהן §opcode§ ושדה **address** של 26 ביט.',
+  'הסיבה לשני הפורמטים: הכתובת של §exit§ לא נכנסת ב-32 הביטים של פקודת §beq§ יחד עם שני Registers, אבל נכנסת בפקודת §j§ (שיש בה רק opcode וכתובת), בעזרת קידוד חכם שנראה בשקפים 9 ו-10.',
+  'שני טבלאות של שדות: I-type עם beq ו-bne, ו-J-type עם j ו-jal. מעליהן הסבר: offset הוא מספר פקודות, address הוא כתובת.'],
+ [6,'Example: 1+2+...+9','דוגמה: סכום 1 עד 9',['loop','beq','jal'],'beqjump','',
+  'תוכנית שסוכמת 1 עד 9 בלולאה: §$t0§ הוא המונה, §$t1§ הוא הגבול ו-§$a0§ הוא הצובר.',
+  'בתוך הלולאה §beq§ יוצאת ל-§exit§ כש-§$t0 = $t1§, ואחרת מוסיפים, מגדילים וחוזרים עם §j loop§.',
+  'אחרי הלולאה שומרים את התוצאה בזיכרון עם §sw§ וקוראים לפונקציית הדפסה עם §jal§. נשתמש בקוד הזה לאורך כל החלק של ה-Assembler וה-Linker.',
+  'קוד Assembly עם סעיפי .data ו-.text, תוויות main, loop ו-exit, והערות בצד כל שורה.'],
+ [7,'beq: updating $pc','איך beq מעדכנת את ה-PC',['$pc','offset','beq'],'beqjump','jump',
+  'ב-§beq $t0, $t1, 0x3§ ה-§PC§ החדש הוא §pc + offset × 4§.',
+  'בדוגמה: §0x00400010 + 3×4 = 0x0040001c§. ה-offset נמדד **בפקודות** ולא בבתים.',
+  'ה-immediate הוא מספר שלם בסימן (16 ביט), ולכן אפשר גם לקפוץ אחורה, אבל רק עד כ-128KB לכל כיוון. ליעד רחוק יותר מסתעפים אל פקודת §j§.',
+  'ציור של שלוש פקודות עם חץ מ-beq אל התווית exit, וסיכום של שלוש נקודות בצד ימין.'],
+ [8,'j: updating $pc','איך j מעדכנת את ה-PC',['$pc','j'],'jaddr','jump',
+  'הרעיון הפשוט ל-§j§: מציבים ב-§PC§ את הכתובת הפיזית של התווית.',
+  'בדוגמה §loop = 0x0040000c§ ולכן אחרי הקפיצה §PC = 0x0040000c§.',
+  'הבעיה: כתובת היא 32 ביט, ובפקודה יש רק 26 ביט. בשקף הבא נראה איך מצמצמים.',
+  'ציור של פקודת j loop וחץ אל התווית loop בקוד.'],
+ [9,'j: encoding the address','קידוד הכתובת ב-26 ביט',['encode','LSB','MSB'],'jaddr','jump',
+  'הקידוד חותך שני דברים מהכתובת §0x0040000c§: **שני ביטים תחתונים** (תמיד אפס כי כתובות פקודה הן כפולות של 4) ו-**ארבעה ביטים עליונים**.',
+  'הביטים העליונים נחתכים כי הקפיצה תמיד נשארת בתוך אותו מקטע של 256MB.',
+  'מ-32 ביט נשארים 26: §0100 0000 0000 0000 0000 0000 11§.',
+  'כתובת בינארית של 32 ביט עם סימון של הביטים שנחתכים משני הצדדים, ומתחתיה התוצאה של 26 ביט.'],
+ [10,'j: decoding the address','פענוח הכתובת ב-CPU',['decode','sll','pc[31:28]'],'jaddr','jump',
+  'ה-CPU מפענח בשני שלבים: **מזיז שמאלה ב-2** (חזרה לבתים) ו**מוסיף 4 ביטים עליונים מה-PC הנוכחי**.',
+  'הנוסחה: §Address = pc[31:28] || immediate << 2§.',
+  'המשמעות: §j§ יכולה לקפוץ לכל מקום באותו אזור של 256MB שבו נמצא ה-PC. קפיצה מחוץ לאזור הזה דורשת §jr§.',
+  'ערך 26 ביט, שתי פעולות הפענוח, והכתובת הסופית של 32 ביט. מימין סיכום של שלוש נקודות.'],
+ [11,'Part 2: Low-Level Compilation','חלק 2: קומפילציה ברמה נמוכה',[],'build','',
+  'מכאן עוברים מהמעבד אל הכלים שמכינים את התוכנית להרצה.',
+  'נעקוב אחרי קובץ §.asm§ עד שהוא הופך לקובץ שאפשר להריץ.',
+  'לאורך הדרך נכיר את ה-Assembler, ה-Linker וה-Loader.',
+  'שקף כותרת: "Part 2 Low-Level Compilation".'],
+ [12,'Part 2-A: Multiple Source Files','חלק 2-א: כמה קבצי מקור',[],'build','',
+  'כותרת של חלק קטן.',
+  'עד עכשיו כתבנו תוכנית בקובץ אחד.',
+  'בפועל תוכנות מורכבות מהרבה קבצים, ונראה מה זה דורש.',
+  'שקף כותרת.'],
+ [13,'Working with Multiple Source Files','עבודה עם כמה קבצי מקור',['.globl','.extern','namespace'],'build','',
+  'כמה קבצים עוזרים לארגן קוד (למשל §main§ בקובץ אחד ופרוצדורות בקובץ אחר) ולהשתמש בספריות חיצוניות.',
+  'כדי שקובץ אחד יראה תווית מקובץ אחר, מסמנים אותה: §.globl§ לתוויות קוד ו-§.extern§ לתוויות נתונים.',
+  'מסמנים רק מה שחייב להיראות מבחוץ, כי אחרת עלולות להיווצר התנגשויות שמות (שתי תוויות בשם §foo§).',
+  'שלוש נקודות על למה כמה קבצים, שתי ההנחיות .globl ו-.extern, ואזהרה על התנגשות שמות.'],
+ [14,'Example with Two Source Files','דוגמה עם שני קבצים',['prog.asm','functions.asm','jal'],'build','',
+  'בקובץ §prog.asm§ יש את §main§ עם הלולאה מקודם, והוא מסומן §.globl main§.',
+  'בקובץ §functions.asm§ יש את §printInt§, מסומנת §.globl§ כדי ש-§main§ תוכל לקרוא לה עם §jal§.',
+  '§main§ גלובלית כי היא נקודת הכניסה, ו-§printInt§ גלובלית כי §main§ צריכה לדעת איפה היא. ב-MARS מפעילים את זה דרך Settings ו-"Assemble all files in directory".',
+  'שני קטעי קוד זה לצד זה, prog.asm מימין ו-functions.asm משמאל, ושתי הערות בנקודות.'],
+ [15,'Part 2-B: Executable Overview','חלק 2-ב: סקירת קובץ הרצה',[],'build','',
+  'כותרת של חלק קטן.',
+  'נראה מה זה קובץ הרצה.',
+  'ואיך מגיעים אליו מקבצי Assembly.',
+  'שקף כותרת.'],
+ [16,'Defining Executable','מה זה Executable',['Executable','OS','Loader'],'build','',
+  'Executable הוא קובץ מוכן להרצה, שכולל את התוכנית ואת נתוניה ההתחלתיים, ונבנה עבור ארכיטקטורת CPU מסוימת.',
+  'בתוכו יש כל מה שמערכת ההפעלה צריכה: איך לטעון אותו לזיכרון (מקטע נתונים ומקטע קוד), ואיך להתחיל (ערכי Registers וכתובת הפקודה הראשונה).',
+  'סיומות נפוצות: §.exe§, §.bin§ ובלינוקס לרוב בלי סיומת.',
+  'הגדרה בשתי חלקים (מה זה, מה יש בו) ושלושה איקונים של קבצי הרצה.'],
+ [17,'From Assembly to Execution','מ-Assembly להרצה',['Assembler','Linker','Loader','.o'],'build','',
+  'התהליך בשלושה שלבים. שלב 1 (Build): ה-**Assembler** הופך כל קובץ §.asm§ לקובץ אובייקט §.o§.',
+  'שלב 2 (Build): ה-**Linker** אוסף את כל קבצי האובייקט והספריות ומחבר אותם לקובץ הרצה אחד.',
+  'שלב 3 (Execute): ה-**Loader** (חלק ממערכת ההפעלה) טוען את הקובץ לזיכרון ומריץ.',
+  'דיאגרמה משמאל לימין: קבצי .s/.asm, חץ Assembler, קבצי .o, חץ Linker, קובץ הרצה, חץ Loader אל הזיכרון.'],
+ [18,'Assembly to Object','מ-Assembly לקובץ אובייקט',['Object File','Header','Symbol Table','Relocation'],'assembler','',
+  'קובץ ה-Assembly הוא טקסט ASCII, וקובץ האובייקט שנוצר ממנו הוא בינארי.',
+  'בקובץ האובייקט יש מקטע קוד (קוד מכונה) ומקטע נתונים סטטיים, וגם **Header** עם הגדלים של שני המקטעים.',
+  'נוסף לכך יש **Relocation Information** ו-**Symbol Table**, שיעזרו ל-Linker אחר כך.',
+  'מלבן של prog.asm, חץ, ומלבן מחולק של prog.o: Header, מקטע קוד, מקטע נתונים, Relocation ו-Symbol Table.'],
+ [19,'Object to Executable','מאובייקטים לקובץ הרצה',['Linker','Loader','0x00400000','0x10010000'],'linker','',
+  'ה-Linker מדביק את מקטעי הקוד של כל הקבצים לרצף אחד, וגם את מקטעי הנתונים לרצף אחד, ומעדכן את ה-Header.',
+  'אחר כך ה-Loader מעתיק את הקובץ לזיכרון: קוד מתחיל ב-§0x00400000§ ונתונים סטטיים ב-§0x10010000§.',
+  'מעל הנתונים יש את ה-Heap והמחסנית, עד §0x80000000§.',
+  'שלושה חלקים: שני קבצי .o (prog ו-funcs), קובץ prog.bin מאוחד, וזיכרון עם מקטעי Text, Static Data ו-Dynamic Data.'],
+ [20,'Part 2-C: Assembler','חלק 2-ג: ה-Assembler',[],'assembler','',
+  'כותרת של חלק קטן.',
+  'הכלי הראשון בשרשרת הוא ה-Assembler.',
+  'הוא "המתרגם" של עולם המחשבים.',
+  'שקף כותרת.'],
+ [21,'Assembler','ה-Assembler: מה הוא עושה',['Assembler','Symbol Resolution'],'assembler','',
+  'ה-Assembler ממיר Pseudo Instructions לפקודות ISA אמיתיות, וממיר Assembly לקוד מכונה (קוד אובייקט).',
+  'הוא גם פותר סמלים: מחליף תוויות בכתובות **לוגיות** בכל מקום שאפשר.',
+  'התוצאה היא קבצי אובייקט.',
+  'שתי כותרות של תפקידים: Code Translation ו-Symbol Resolution, וקו אחרון "Create object file(s)".'],
+ [22,'What the Assembler Sees','מה ה-Assembler רואה',['.data','.text'],'assembler','',
+  'ה-Assembler רואה את הקובץ כשני אזורים: נתונים סטטיים (§.data§) ופקודות (§.text§).',
+  'הנתונים נכנסים למקטע הנתונים, והפקודות למקטע הקוד.',
+  'ב-prog.asm יש מילה אחת (§sum§) ושלוש-עשרה פקודות (אחרי הרחבת ה-Pseudo).',
+  'אותו קוד מהשקף 6 עם שני מלבנים צבעוניים: Static Data ו-Instructions.'],
+ [23,'Code Translation','תרגום קוד',['Pseudo Instruction','li','la'],'assembler','mcode',
+  'חלק מהפקודות בקוד הן Pseudo Instructions שחייבים לתרגם: §li§ ו-§la§.',
+  'השקף מסמן אותן בצבע כדי שנראה אילו שורות ישתנו.',
+  'את הכללים לתרגום ראינו בהרצאה 6: §li§ הופכת ל-§ori§ או §addiu§, ו-§la§ לשתי פקודות (§lui§ ו-§ori§).',
+  'הקוד של prog.asm עם הדגשה של השורות li ו-la.'],
+ [24,'Local vs External Symbols','סמלים מקומיים וחיצוניים',['Local Symbol','External Symbol'],'assembler','',
+  '**סמלים מקומיים** הם תוויות שמוגדרות בקובץ הזה, ולכן ה-Assembler יכול (לפחות חלקית) לפתור אותן לכתובת או offset.',
+  '**סמלים חיצוניים** הם תוויות שמוגדרות בקובץ אחר, כמו §printInt§, ולכן ה-Assembler לא יכול לדעת מה הכתובת שלהן.',
+  'את החיצוניים יפתור ה-Linker.',
+  'אותו קוד, עם הדגשה בצבעים שונים של תוויות מקומיות (loop, exit, sum) ושל תווית חיצונית (printInt).'],
+ [25,'Relocation Information','מידע על Relocation',['Logical Address','Physical Address'],'assembler','',
+  'לפני הקישור לא יודעים איפה בזיכרון הפיזי התוכנית תישב, כי ייתכן שקובץ אחר יזיז אותה.',
+  'לכן ה-Assembler משתמש בכתובות **לוגיות**: כתובת יחסית לתחילת מקטע (§0x00400000§ לקוד ו-§0x10010000§ לנתונים).',
+  'הכתובות הלוגיות יתעדכנו לפיזיות בשלב הבא.',
+  'הסבר של כתובת לוגית ושני החצים לתחילות המקטעים.'],
+ [26,'Symbol Table and Relocation Table','טבלת סמלים וטבלת Relocation',['Symbol Table','Relocation Table'],'assembler','',
+  '**Symbol Table** עונה על השאלה "לאן מצביעות התוויות": היא מפרטת סמלים מקומיים עם כתובתם הלוגית וסמלים גלובליים שצריך לפתור.',
+  '**Relocation Table** עונה על השאלה "איפה משתמשים בתוויות": היא מצביעה על השורות בקובץ שיש בהן תווית לא פתורה.',
+  'ה-Linker צריך את שתיהן כדי לעדכן כתובות.',
+  'שתי הגדרות, כל אחת עם המשפט "where do the labels point?" או "where are the labels used?".'],
+ [27,'Two-Pass Assembler','Assembler בשני מעברים',['Pass 1','Pass 2'],'assembler','',
+  '**מעבר 1**: מרחיבים Pseudo Instructions ובונים את שתי הטבלאות (Symbol ו-Relocation).',
+  '**מעבר 2**: מחליפים סמלים מקומיים בכתובות לוגיות (ופותרים מה שאפשר, כמו offsets של branch), וממירים לקוד מכונה.',
+  'צריך שני מעברים כי לפעמים משתמשים בתווית לפני שהיא מוגדרת (קפיצה קדימה), ולכן קודם צריך לראות את כל הקובץ.',
+  'רשימה של שני המעברים עם נקודות לכל מעבר.'],
+ [28,'Pass 1','מעבר 1 בפעולה',['Pass 1','Symbol Table','Relocation Table'],'assembler','mcode',
+  'מעבר 1 על הדוגמה: §li§ הופכת ל-§addiu§ ו-§la§ הופכת ל-§lui§ ו-§ori§ (עם §%hi(sum)§ ו-§%lo(sum)§).',
+  'כל פקודה מקבלת כתובת לוגית, החל ב-§0x00400000§ וגדלה ב-4 בכל פקודה.',
+  'ה-Symbol Table מקבל את §sum§, §main§, §loop§, §exit§ ו-§printInt§ (שנשארת §UNDEF§). ה-Relocation Table מקבלת חמש רשומות, כל אחת עם סוג כמו §R_MIPS_26§ שאומר ל-Linker איך לעצב את הכתובת.',
+  'עמודות משמאל לימין: קוד מקור, קוד מתורגם עם כתובות לוגיות, Symbol Table ו-Relocation Table.'],
+ [29,'Pass 2','מעבר 2 בפעולה',['Pass 2','Object Code','Placeholder'],'assembler','mcode',
+  'במעבר 2 מוחלפות התוויות: §beq $8,$9,exit§ הופכת ל-§beq $8,$9,0x0003§ (offset של 3 פקודות), ו-§j loop§ הופכת ל-§j 0x0040000c§.',
+  'את §jal printInt§ אי אפשר לפתור, ולכן נכתב בה §0x00000000§ כמציין מקום (placeholder).',
+  'אחרי המעבר §exit§ כבר לא נחוצה, כי ה-Linker לא ישנה offset של §beq§ (ה-offset יחסי ל-PC).',
+  'אותה טבלה כמו בשקף הקודם, עם קוד אובייקט בלי תוויות ובלי §exit§ בטבלת ה-Relocation.'],
+ [30,'Save Object File','שמירת קובץ האובייקט',['f1.o','Object File'],'assembler','',
+  'בסוף ה-Assembler ממיר הכול לקוד מכונה ושומר קובץ אובייקט, כאן §f1.o§.',
+  'בקובץ: Header עם גדלי המקטעים, מקטע נתונים, מקטע קוד, ו-Symbol ו-Relocation Tables של סמלים חיצוניים.',
+  'מה שנשאר ל-Linker הוא רק מה שלא ניתן היה לפתור: §printInt§, §loop§ וכתובת §sum§.',
+  'דיאגרמה של קובץ f1.o עם החלקים, ומימין הטבלאות המעודכנות.'],
+ [31,'Part 2-D: Linker','חלק 2-ד: ה-Linker',[],'linker','',
+  'כותרת של חלק קטן.',
+  'עוברים לכלי השני בשרשרת.',
+  'ה-Linker הוא "השדכן" שמאחד קוד מפוזר לשלם.',
+  'שקף כותרת.'],
+ [32,'Linker','מה זה Linker',['Linker'],'linker','',
+  'Linker הוא כלי תוכנה שמחבר כמה קבצי אובייקט לקובץ הרצה אחד.',
+  'הוא מקבל קבצי §.o§ (ואפשר גם ספריות) ומוציא §.bin§.',
+  'בלעדיו, כל קובץ היה צריך לדעת בעצמו איפה כל פונקציה בקובץ אחר.',
+  'שלושה קבצי .o עם חצים אל קובץ .bin אחד.'],
+ [33,'Static Linking','קישור סטטי: חמשת השלבים',['Static Linking','Resolve','Merge'],'linker','',
+  'שלב 1: מוצאים את קובץ האובייקט עם §.globl main§ (הפקודה הראשונה) וקובעים סדר.',
+  'שלבים 2-3: ממירים כתובות לוגיות לפיזיות בכל Symbol Table, ופותרים כתובות חיצוניות (UNDEF).',
+  'שלב 4: מעדכנים את הכתובות בקוד לפי טבלאות ה-Relocation. שלב 5: מחברים את המקטעים לפי הסדר שנקבע.',
+  'רשימה בארבע כותרות: Initialization, Resolve Addresses, Update Object Code, Merge Files.'],
+ [34,'Linking Example: Decide Order','דוגמה: קביעת סדר',['prog.o','funcs.o'],'linker','',
+  '§prog.o§ מוצב ראשון כי יש בו §main§ גלובלית.',
+  'אחריו §funcs.o§, שיש בו את §printInt§.',
+  'גודל הקוד של prog הוא 13 פקודות כפול 4 בתים (52 בתים), ושל funcs 3 פקודות (12 בתים).',
+  'שני קבצי האובייקט עם ה-Header, מקטעי הקוד והנתונים והטבלאות, והסדר שנקבע.'],
+ [35,'Linking Example: Physical Addresses','דוגמה: כתובות פיזיות',['Physical Address','Segment Offset'],'linker','',
+  'כתובת פיזית היא הכתובת הלוגית ועוד היסט המקטע.',
+  'ב-§printInt§ ההיסט הוא 52 בתים (§13×4§) כי הקובץ הקודם תופס אותם: §0x00400000 + 0x34 = 0x00400034§.',
+  'ב-prog ההיסט הוא אפס, ולכן הכתובות שלו נשארות כפי שהן.',
+  'הנוסחה Physical = Logical + segment offset, והצבת הערכים.'],
+ [36,'Linking Example: External Addresses','דוגמה: פתרון כתובות חיצוניות',['UNDEF','External Symbol'],'linker','',
+  'הסמל §printInt§ היה §UNDEF§ ב-prog.o.',
+  'עכשיו ה-Linker מעתיק לשם את הכתובת מה-Symbol Table של funcs.o: §0x00400034§.',
+  'עד כאן עדכנו רק טבלאות, ועדיין לא נגענו בקוד המכונה.',
+  'ה-Symbol Table של prog.o כשהשורה printInt מתעדכנת מ-UNDEF לכתובת.'],
+ [37,'Linking Example: Update Machine Code','דוגמה: עדכון קוד המכונה',['Relocation Table','R_MIPS_26'],'linker','',
+  'לפי Relocation Table עוברים על כל פקודה שתיבדק: §j loop§, §lui/ori sum§ ו-§jal printInt§.',
+  'בכל אחת מחליפים את ה-placeholder בכתובת המחושבת, בפורמט שהרשומה מבקשת (§HI16§ לחצי עליון, §LO16§ לחצי תחתון, §26§ לקפיצות).',
+  'כך §jal§ מקבלת את הכתובת §0x00400034§ (מקודדת ב-26 ביט).',
+  'ה-Relocation Table מוקפת וחצים שמראים אילו שורות בקוד מתעדכנות.'],
+ [38,'Linking Example: Build Executable','דוגמה: בניית קובץ ההרצה',['prog.bin','Executable'],'linker','',
+  'השלב האחרון: הדבקת המקטעים לפי הסדר שנקבע בשני הקבצים.',
+  'ה-Header החדש מכיל סכומים: קוד §13×4 + 3×4 = 64§ בתים ונתונים §4§ בתים.',
+  'התוצאה §prog.bin§ מוכנה לטעינה על ידי ה-Loader.',
+  'שני הקבצים מצד שמאל וקובץ מאוחד אחד מצד ימין עם סכום הגדלים ב-Header.'],
+ [39,'Quiz: Physical Addresses','חידון: כתובות פיזיות בקישור',['string_length','Physical Address'],'linker','',
+  'שני קבצים: §f1.asm§ עם §main§ (שמקבלת מחרוזת ומדפיסה את אורכה) ו-§f2.asm§ עם §string_length§.',
+  'שאלה 1: מהי הכתובת **הלוגית** של §string_length§ בקובץ §f2.o§?',
+  'שאלה 2: מהי הכתובת **הפיזית** שלה (כמו שתשמש ב-§jal§)?',
+  'שני קטעי קוד: f1.asm עם main ו-f2.asm עם string_length, ומתחתיהם שתי השאלות.'],
+ [40,'Quiz: Answers','חידון: התשובות',['0x00400000','0x00400020'],'linker','',
+  'תשובה 1: §0x00400000§, כי זו הפקודה הראשונה במקטע הקוד של §f2.o§.',
+  'תשובה 2: §0x00400020§. הקבצים מוערמים, וב-§f1.asm§ יש 8 פקודות אחרי ההרחבה.',
+  'החישוב: §0x00400000 + (8 + 0) × 4 = 0x00400020§. ה-0 הוא מספר הפקודות מתחילת f2 עד string_length.',
+  'חישוב של שלושה מרכיבים: תחילת המקטע, 8 פקודות של main, ו-4 בתים לפקודה.'],
+ [41,'Part 3: CPU Architecture','חלק 3: ארכיטקטורת CPU',[],'machinecycle','',
+  'עכשיו נכנסים לתוך המעבד.',
+  'נראה איך הוא מריץ את הקובץ שיצרנו.',
+  '"מגרש המשחקים" של הקוד שלנו.',
+  'שקף כותרת.'],
+ [42,'Part 3-A: Machine Cycles','חלק 3-א: מחזורי מכונה',[],'machinecycle','',
+  'כותרת של חלק קטן.',
+  'נתחיל מהמחזור שבו המעבד מבצע פקודה.',
+  'אחר כך נרחיב אותו לחמישה שלבים.',
+  'שקף כותרת.'],
+ [43,'CPU Architecture: Data Paths vs Control','Data Paths מול Control',['Data Path','Control'],'machinecycle','ctrl',
+  '**Data Paths** הם השרירים של ה-CPU: הם מבצעים חישובים וקריאה וכתיבה של נתונים, ומורכבים מנתיבים ורכיבים (לוגיקה, Registers, ALU, זיכרון).',
+  '**Control** הוא המוח: מפרש פקודות ומכוון את ה-Data Paths לבצע אותן.',
+  'החלוקה הזאת תלווה אותנו עד סוף ההרצאה: קודם נבנה את השרירים, אחר כך נוסיף את המוח.',
+  'שתי כותרות: Data Paths ו-Control, כל אחת עם שלוש נקודות.'],
+ [44,'The 5 CPU Stages','חמשת שלבי ה-CPU',['IF','RR','EX','MEM','WB','Fetch','Decode','Execute','Store'],'machinecycle','ctrl',
+  'המחזור הרגיל של ארבעה חלקים (Fetch, Decode, Execute, Store) מתפרט כאן לחמישה שלבים.',
+  'IF (שליפת פקודה), RR (קריאת Registers), EX (חישוב ב-ALU), MEM (גישה לזיכרון), WB (כתיבה חזרה ל-Register).',
+  'שלב IF הוא גם חלק מ-Fetch, שלבים RR ו-EX הם Decode ו-Execute, ו-MEM עם WB הם Store.',
+  'חמישה מלבנים בסדר מימין לשמאל, וטבלת התאמה בין שלבי ארבעת החלקים לחמשת השלבים.'],
+ [45,'The General Flow','הזרימה הכללית',['R-type','I-type','J-type','ALU'],'machinecycle','ctrl',
+  'כל הפקודות (חוץ מ-§j§) משתמשות ב-§PC§ לשליפת הפקודה, וקוראות אחד או שני Registers.',
+  'מה שקורה אחר כך תלוי בסוג: R-type קוראת שני Registers לחישוב, I-type משתמשת בקבוע (לזיכרון, לערכים סטטיים ול-branch), ו-J-type משתמשת בכתובת שמורה לקפיצה רחוקה.',
+  'כל הפקודות חוץ מ-J-type משתמשות ב-ALU: לחישובי כתובת, מתמטיקה והשוואות.',
+  'שלוש עמודות לפי סוג פקודה, ושורה כללית של שלבים.'],
+ [46,'Our Journey','המסלול שלנו בהמשך',['lw','sw','beq','add','sub','slt'],'machinecycle','ctrl',
+  'קודם נסתכל על הארכיטקטורה כולה (איפה ה-Control ואיפה ה-Data Paths), ואחר כך נראה איך ה-Control בונה את הנתיבים.',
+  'נתמקד בתת-קבוצה: R-type (§add, sub, and, or, slt§), I-type (§lw, sw, beq§) ו-J-type (§j§).',
+  'נשמיט הזזות, כפל, חילוק ו-floats כדי לא לסבך.',
+  'רשימה של הפקודות הנתמכות לפי סוג.'],
+ [47,'Fetching an Instruction (1)','שליפת פקודה: הזיכרון',['Instruction Memory','Text Segment'],'fetch','ctrl',
+  'השקף מציג שלושה רכיבים לשליפה: זיכרון פקודות, §PC§ ו-Adder.',
+  'ה-Control רק קורא פקודות מהזיכרון הזה ולא כותב אליו.',
+  'כתיבה לזיכרון הפקודות (מקטע ה-text) מתבצעת רק כשהתוכנית נטענת.',
+  'שלושה מלבנים: Instruction Memory עם כניסת כתובת ויציאת Instruction, PC ו-Adder, וקריאה מצוירת שמדגישה את הזיכרון.'],
+ [48,'Fetching an Instruction (2)','שליפת פקודה: ה-PC',['PC','Register'],'fetch','ctrl',
+  'ה-§PC§ הוא Register של 32 ביט שמחזיק את כתובת הפקודה הנוכחית.',
+  'הוא **לא** Register שהתוכנית יכולה לכתוב לו ישירות (not programmable).',
+  'הקפיצות והענפים הם הדרך היחידה לשנות אותו, והערך מתקדם לבד בכל מחזור.',
+  'אותם שלושה רכיבים, עם קריאה שמדגישה את ה-PC.'],
+ [49,'Fetching an Instruction (3)','שליפת פקודה: ה-Adder',['Adder','ALU'],'fetch','ctrl',
+  'ה-Adder הוא ALU בסיסי שמחווט לבצע חיבור בלבד.',
+  'משתמשים בו כדי לחשב את הכתובת הבאה: §PC + 4§.',
+  'הוא מחובר ישירות ל-PC ולערך הקבוע 4.',
+  'אותם שלושה רכיבים, עם קריאה שמדגישה את ה-Adder.'],
+ [50,'Instruction Fetching Datapath','נתיב השליפה המלא',['PC','Clock','Read address'],'fetch','ctrl',
+  'ה-Datapath של שליפה: §PC§ מוביל לכתובת הקריאה של זיכרון הפקודות, וגם ל-Adder שמוסיף 4 (כי כל פקודה היא 4 בתים).',
+  'התוצאה §PC_t+1§ חוזרת ל-§PC§ בקצה של פעימת השעון.',
+  'כך ה-CPU מתקדם פקודה אחרי פקודה, אלא אם יש הסתעפות או קפיצה (נראה בהמשך).',
+  'דיאגרמה עם PC, Adder (עם 4), Instruction Memory ושעון שמסמן Read PC ו-Write PC.'],
+ [51,'Part 3-B: Data Paths','חלק 3-ב: Data Paths',[],'datapath','',
+  'כותרת של חלק קטן.',
+  'נבנה את המסלולים שהנתונים עוברים בתוך ה-CPU.',
+  '"הכבישים המהירים של המידע."',
+  'שקף כותרת.'],
+ [52,'Architecture: Data Paths','הארכיטקטורה: Data Paths',['Multiplexor','Control Unit'],'datapath','ctrl',
+  'השקף מציג את כל ה-Datapath ללא ה-Control: PC, שני Adders, זיכרון פקודות, Registers, ALU וזיכרון נתונים.',
+  'שני דברים חסרים בכוונה: **Multiplexors** (אי אפשר לחבר חוטים סתם כך) ו-**Control Unit** עם קווי הבקרה שלו.',
+  'ה-Control קובע למשל אם לקרוא או לכתוב ואיזו פעולה מתמטית לבצע.',
+  'דיאגרמת ה-Datapath, ובצד ימין הערה על מה שחסר בה.'],
+ [53,'Data Paths: PC','ה-Datapath: ה-PC',['PC'],'datapath','ctrl',
+  'ה-§PC§ משמש לשליפת הפקודה הבאה מזיכרון הפקודות (ה-§.text§).',
+  'זו נקודת ההתחלה של כל מחזור.',
+  'השקף מדגיש את הקו הכחול בין ה-PC לבין כניסת הכתובת של הזיכרון.',
+  'הדיאגרמה עם חץ כחול בין PC לזיכרון הפקודות והסבר בבועה.'],
+ [54,'Data Paths: Instruction Fields','ה-Datapath: שדות הפקודה',['R-type','rs','rt','rd','func'],'datapath','mcode',
+  'הפקודה השלמה של 32 ביט יוצאת מזיכרון הפקודות, ומתפצלת לשדות.',
+  'בדוגמה §add $t3, $t4, $t1§ = §000000 01100 01001 01011 00000 100000§: rs הוא §$t4 ($12)§, rt הוא §$t1 ($9)§, rd הוא §$t3 ($11)§ ו-§func§ של add.',
+  'הפקודה מוצגת מעל ל-Datapath עם חץ אדום אל כניסת הפקודה.',
+  'פירוט שדות של הפקודה בבינארי, ומעליה חץ אדום אל הדיאגרמה.'],
+ [55,'Data Paths: Reading Registers','ה-Datapath: קריאת Registers',['Registers','Register File'],'datapath','ctrl',
+  'מספרי ה-Registers של הפקודה משמשים לשליפת הערכים השמורים ב-Register File.',
+  'ה-Register File מקבל שני מספרים וקורא שני ערכים במקביל.',
+  'השקף מדגיש את הקו בין זיכרון הפקודות ל-Register File.',
+  'הדיאגרמה עם בועה "An instruction\'s register operands are used..." וחץ ל-Register File.'],
+ [56,'Data Paths: add','ה-Datapath: קריאת Registers עבור add',['add','Registers'],'datapath','ctrl',
+  'בפקודה §add $1, $2, $3§ מספרי §$2§ ו-§$3§ נכנסים כמספרי קריאה ל-Register File.',
+  'המספר §$1§ הוא היעד לכתיבה בהמשך.',
+  'החיצים האדומים מראים איזה שדה של הפקודה נכנס לאיזו כניסה.',
+  'דיאגרמה עם כתובת הפקודה add $1,$2,$3 וחיצים אדומים מהפקודה אל שלוש כניסות Registers.'],
+ [57,'Data Paths: Immediate','ה-Datapath: ערך Immediate',['immediate','lw'],'datapath','ctrl',
+  'ערכי §immediate§, אם יש, נלקחים ישירות מהפקודה.',
+  'ב-§lw $1, 4($2)§ ה-§4§ הוא immediate ו-§$2§ הוא ה-Register שנקרא.',
+  'השקף מראה מאיזה שדה בפקודה נגזר ה-immediate.',
+  'דיאגרמה עם lw $1, 4($2) וחצים אל כניסות ה-Registers.'],
+ [58,'Data Paths: ALU','ה-Datapath: פעולת ה-ALU',['ALU'],'datapath','ctrl',
+  'אחרי הקריאה, ה-ALU מבצע פעולה מתמטית על שני הערכים שנקראו.',
+  'כך נראית שכבת החישוב בכל פקודה.',
+  'השקף מדגיש את ה-ALU בבועה מסבירה.',
+  'הדיאגרמה עם בועה "A math operation is then performed..." וחץ ל-ALU.'],
+ [59,'Data Paths: ALU for add','ה-Datapath: ALU עבור add',['add','ALU'],'datapath','ctrl',
+  'ב-§add $1,$2,$3§ שני הערכים מה-Registers נכנסים ל-ALU והוא מחבר אותם.',
+  'הקו הכחול מראה את הדרך מ-Register File לשתי כניסות ה-ALU.',
+  'התוצאה יוצאת בסוף ה-ALU לשלב הבא.',
+  'הדיאגרמה עם קווים כחולים מה-Registers אל ה-ALU ומה-ALU החוצה.'],
+ [60,'Data Paths: ALU for lw','ה-Datapath: ALU עבור lw',['lw','Address Calculation'],'datapath','ctrl',
+  'ב-§lw $1, 4($2)§ ה-ALU מחבר את הערך של §$2§ עם ה-immediate §4§.',
+  'התוצאה היא **כתובת הזיכרון** לקריאה, ולא ערך מתמטי.',
+  'אותו ALU משרת שני תפקידים, וה-Control יקבע איזה.',
+  'הדיאגרמה עם קווים כחולים מ-Register File ומה-immediate אל ה-ALU.'],
+ [61,'Data Paths: Data Memory','ה-Datapath: זיכרון נתונים',['Data Memory','lw','sw'],'datapath','ctrl',
+  'זיכרון הנתונים (§.data§) נגיש לקריאה או כתיבה רק בפקודות §lw§ ו-§sw§.',
+  'הכתובת באה מפלט ה-ALU.',
+  'בפקודות אחרות לא עושים בו כלום.',
+  'הדיאגרמה עם בועה על Data Memory וחצים כחול וצהוב אליו.'],
+ [62,'Data Paths: lw','ה-Datapath: lw',['lw','Data Memory'],'datapath','ctrl',
+  'ב-§lw $1, 4($2)§ ה-ALU מחשב §$2 + 4§, זיכרון הנתונים קורא מהכתובת הזו, והתוצאה נשמרת ב-§$1§.',
+  'מסומן באדום: Address §$2+4§ ו-Saved to §$1§.',
+  'הקו הכחול חוזר ל-Register File, ואילו היעד נקבע לפי שדה בפקודה.',
+  'הדיאגרמה עם מסלול כחול מרגיסטרים ל-ALU ולזיכרון נתונים ובחזרה, והסבר אדום קצר.'],
+ [63,'Data Paths: sw','ה-Datapath: sw',['sw','Data Memory'],'datapath','ctrl',
+  'ב-§sw $1, 8($2)§ ה-ALU מחשב §$2 + 8§ כדי לקבל כתובת, ותוכן §$1§ נכתב לשם.',
+  'כאן מסלול הנתונים יוצא מ-Register File אל כניסת ה-Write Data של הזיכרון.',
+  'אין כתיבה חזרה ל-Register, כי sw רק משנה את הזיכרון.',
+  'הדיאגרמה עם חץ צהוב לנתון שנכתב, וחץ כחול לכתובת.'],
+ [64,'Data Paths: beq','ה-Datapath: beq',['beq','pc+4','Branch'],'datapath','jump',
+  'ב-§beq $1, $2, 0xAB12§ ה-Datapath מחשב כתובת יעד: ה-immediate מוזז שמאלה ב-2 ומחובר ל-§pc+4§.',
+  'ה-ALU משמש להשוואה בין §$1§ ל-§$2§ (חיסור ובדיקת אפס).',
+  'אם התנאי נכון, ה-PC מקבל את כתובת היעד במקום §pc+4§.',
+  'הדיאגרמה עם Adder שני שמקבל את pc+4 ואת 0xAB12<<2, וקו כחול שחוזר ל-PC.'],
+ [65,'Part 3-C: Control Paths','חלק 3-ג: Control Paths',[],'controlpath','',
+  'כותרת של חלק קטן.',
+  'עכשיו מוסיפים את המוח.',
+  '"מנהלי התנועה."',
+  'שקף כותרת.'],
+ [66,'Control Paths: Overview','Control Paths: סקירה',['R-type','I-type'],'controlpath','ctrl',
+  'השקף מציג את שלושת סוגי המסלולים שנבנה: R-type, I-type לזיכרון, ו-I-type להסתעפות.',
+  'משמאל רשימה, ומימין הדיאגרמה המלאה של ה-CPU עם כל קווי הבקרה.',
+  'נעבור על הדיאגרמה בהדרגה.',
+  'דיאגרמה מלאה של MIPS CPU עם Multiplexors, ובצד רשימה של שלושה סוגי נתיבים.'],
+ [67,'Adding the Control Unit','הוספת ה-Control Unit וקווי הבקרה',['Control Unit','Branch Logic'],'controlpath','ctrl',
+  'מוסיפים לדיאגרמה את ה-**Control Unit** ואת הלוגיקה של Branch.',
+  'מופיעים גם ה-Multiplexors (העיגולים עם M/u/x) שמחליטים איזה קו נכנס לאן.',
+  'הקווים הכחולים הם קווי הבקרה שיוצאים מ-Control: §Branch, Mem2Reg, ALU operation, ALU Source, MemWrite, MemRead, RegWrite§.',
+  'הדיאגרמה עם עיגול כחול "Control" ושבעה קווים כחולים לרכיבים השונים.'],
+ [68,'Control Unit Sets Everything','ה-Control מכוון את הכול',['OP Code','Control Unit'],'controlpath','ctrl',
+  'ה-Control Unit קובע את ה-Multiplexors (זרימת הנתונים), מצבי קריאה וכתיבה ואת פעולת ה-ALU **לפי הפקודה**.',
+  'הקלט שלו הוא ה-**OP Code**, והפלט הוא קווי הבקרה.',
+  'השקף מדגיש את הכניסה האדומה "OP Code" מה-Instruction אל ה-Control.',
+  'הדיאגרמה עם בועה שמחברת את הטקסט ל-Control.'],
+ [69,'Control Signals List','רשימת קווי הבקרה',['Branch','Mem2Reg','ALU operation','ALU Source','MemWrite','MemRead','RegWrite'],'controlpath','ctrl',
+  'שבעה קווי בקרה עיקריים: §Branch§, §Mem2Reg§, §ALU operation§, §ALU Source§, §MemWrite§, §MemRead§ ו-§RegWrite§.',
+  'חלקם 1 ביט (דגלים), חלקם בוררים בין שני מקורות (Mux).',
+  'בשקפים הבאים נראה את הערכים שלהם לכל סוג פקודה.',
+  'הטבלה בצד: Control Path עם עמודת S (ערך), עדיין ריקה.'],
+ [70,'Control: add','בקרה: add',['add','RegWrite','Mem2Reg','ALU Source'],'controlpath','ctrl',
+  'ב-§add $1,$2,$3§: §RegWrite = 1§ (כותבים ל-Register), §ALU Source = 0§ (השני בא מ-Register), §ALU operation = +§.',
+  '§Mem2Reg = 1§ (כאן ערך שבא מה-ALU, לא מהזיכרון), §MemRead = 0§, §MemWrite = 0§, §Branch = 0§.',
+  'הקו האדום בדיאגרמה מראה את המסלול: Registers, ALU, חזרה ל-Register File.',
+  'הדיאגרמה עם מסלול אדום וטבלת ערכי בקרה: Branch 0, Mem2Reg 1, ALU +, ALU Source 0, MemWrite 0, MemRead 0, RegWrite 1.'],
+ [71,'Control: sll','בקרה: sll',['sll','immediate','ALU Source'],'controlpath','ctrl',
+  'ב-§sll $1,$2,2§ פעולת ה-ALU היא הזזה שמאלה (§<<§).',
+  '§ALU Source = 1§, כי הערך השני הוא immediate (2) ולא Register.',
+  'שאר הקווים כמו ב-add: §RegWrite = 1§, §Mem2Reg = 1§ ואפס בשאר.',
+  'הדיאגרמה עם מסלול אדום דרך ה-immediate ואל ה-ALU, וטבלת הערכים.'],
+ [72,'Control: lw','בקרה: lw',['lw','MemRead','Mem2Reg'],'controlpath','ctrl',
+  'ב-§lw $1,4($2)§: ה-ALU מחבר (§+§), §ALU Source = 1§ (immediate), §MemRead = 1§.',
+  '§Mem2Reg = 0§, כלומר את הערך לכתיבה ל-Register לוקחים מהזיכרון.',
+  '§RegWrite = 1§, §MemWrite = 0§, §Branch = 0§.',
+  'הדיאגרמה עם מסלול אדום דרך ה-ALU, זיכרון הנתונים וחזרה ל-Registers.'],
+ [73,'Control: sw','בקרה: sw',['sw','MemWrite','Don\'t care'],'controlpath','ctrl',
+  'ב-§sw $1,8($2)§: ה-ALU מחבר, §ALU Source = 1§, §MemWrite = 1§.',
+  '§RegWrite = 0§ (לא כותבים ל-Register), §MemRead = 0§, §Branch = 0§.',
+  'הכוכבית ב-§Mem2Reg§ אומרת "לא משנה", כי אין כתיבה ל-Register ולכן הבחירה לא קובעת.',
+  'הדיאגרמה עם מסלול אדום מ-Register $1 אל Write Data של הזיכרון, וטבלת הערכים.'],
+ [74,'Control: beq','בקרה: beq',['beq','Branch','Zero'],'controlpath','ctrl',
+  'ב-§beq $1,$2,8§: §Branch = 1§, ה-ALU מחסר (§-§), §ALU Source = 0§ (שני Registers).',
+  'אם יוצא אפס (קו §Zero§) וגם §Branch = 1§, ה-PC לוקח את כתובת היעד (§immediate << 2§ ועוד §pc+4§).',
+  'כל קווי הכתיבה כבויים: §RegWrite = MemWrite = MemRead = 0§.',
+  'הדיאגרמה עם חץ אדום מקווקו אל שער ה-AND של Branch, וטבלה עם Branch 1 וה-ALU חיסור.'],
+ [75,'Part 2-D: Control Implementation','חלק 2-ד: מימוש הבקרה',[],'alucontrol','',
+  'כותרת של חלק קטן (בשקף כתוב Part 2-D בטעות, והכוונה היא חלק 3-ד).',
+  'נראה איך בונים את הלוגיקה של ה-Control.',
+  '"עיצוב לוגיקת הבקרה."',
+  'שקף כותרת.'],
+ [76,'Controlling the ALU','שליטה ב-ALU',['ALU','Control Line'],'alucontrol','ctrl',
+  'ה-ALU מקבל קו בקרה של 4 ביט שקובע איזו פעולה לבצע.',
+  'בטבלה: §0000§ AND, §0001§ OR, §0010§ add, §0110§ subtract, §0111§ set on less than, §1100§ NOR.',
+  'השאלה: איך מייצרים את 4 הביטים האלה מתוך הפקודה?',
+  'טבלת ALU control lines מול Function, ומצד ימין סמל של ALU עם קו בקרה של 4 ביט.'],
+ [77,'ALU Operation from OP-Code and Function','פעולת ה-ALU מגיעה מה-OP Code ומשדה Function',['OP Code','func'],'alucontrol','ctrl',
+  'פעולת ה-ALU נקבעת לפי ה-**OP Code** ולפי שדה ה-**func** (אם יש).',
+  'ב-R-type (§add, sub§) ה-OP תמיד אפס והפעולה נקבעת ב-§func§.',
+  'ב-I-type (§lw, sw, beq§) ה-OP קובע את הפעולה: חיבור ל-lw ול-sw, וחיסור ל-beq.',
+  'טבלה של פורמטי פקודות עם הדגשה של שדה ה-OP (אדום) ושדה ה-func (כחול).'],
+ [78,'ALU Control Unit (ACU)','יחידת הבקרה של ה-ALU',['ACU','ALUOp'],'alucontrol','ctrl',
+  'פענוח ישיר מ-6 ביטי OP ו-6 ביטי func ל-4 ביטי ALU הוא לוגיקה מורכבת מדי.',
+  'הפתרון: מפצלים את הבקרה לשני רכיבים. ה-Control הראשי מוציא קו קצר §ALUOp§ של 2 ביט, וה-**ACU** משלב אותו עם שדה §func§ לקבלת 4 הביטים.',
+  'כך כל רכיב פשוט יותר.',
+  'שני ציורים: למעלה בקרה אחת שמקבלת הכול, ולמטה Control + ACU + ALU.'],
+ [79,'ACU Truth Table','טבלת האמת של ה-ACU',['ALUOp','func','00','01','10'],'alucontrol','ctrl',
+  'משמעות §ALUOp§: §00§ חיבור (עבור lw ו-sw), §01§ חיסור (עבור beq), §10§ "אחר" (משתמשים בשדה func של R-type).',
+  'בשורות R-type מפענחים את §func§: §100000§ add ל-§0010§, §100010§ sub ל-§0110§, §100100§ AND ל-§0000§, §100101§ OR ל-§0001§, §101010§ slt ל-§0111§.',
+  'בשורות lw, sw ו-beq ה-func לא משנה (§XXXXXX§).',
+  'טבלה בצבעים: instruction opcode (אדום), ALUOp, Funct field, ACU ל-ALU control input (ירוק).'],
+ [80,'Instruction Datapaths','נתיבי נתונים לפי פקודה',['RegDst'],'alucontrol','ctrl',
+  'השקף מראה לאיזה רכיב נכנס כל שדה של הפקודה (§31..0§).',
+  'שדה §rd§ הוא יעד ב-R-type, ושדה §rt§ הוא יעד ב-I-type (§lw§).',
+  'הקו §RegDst§ קובע מאיזה שדה לקחת את מספר Register היעד.',
+  'דיאגרמה מלאה של ה-CPU ומשמאל טבלת פורמטים של פקודות לצד ביטים.'],
+ [81,'The Control Unit','ה-Control Unit: המוח',['Control Unit','opcode'],'controlunit','ctrl',
+  'ה-Control Unit מפענח פקודות ומכוון את הקווים לשלבי Execute ו-Store.',
+  'הקלט שלו הוא רק ה-§opcode§ (ביטים 31..26).',
+  'הפלט: קווי בקרה של ביט אחד (רכיבים ו-Mux) וקו §ALUOp§ של 2 ביט.',
+  'ציור של Control עם opcode בכניסה ושבעה קווי בקרה ביציאה.'],
+ [82,'The Control Unit Table','טבלת ה-Control Unit',['RegDst','ALUSrc','MemtoReg','RegWrite','MemRead','MemWrite','Branch','ALUOp'],'controlunit','ctrl',
+  'הטבלה היא ה"תוכנית" של ה-Control: לכל סוג פקודה ערכים של שמונה קווים.',
+  '**R-format**: §RegDst=1, ALUSrc=0, MemtoReg=0, RegWrite=1, MemRead=0, MemWrite=0, Branch=0, ALUOp=10§.',
+  '**lw**: §0,1,1,1,1,0,0, 00§. **sw**: §X,1,X,0,0,1,0, 00§. **beq**: §X,0,X,0,0,0,1, 01§. ה-X הוא "לא משנה".',
+  'טבלה של ארבע שורות: R-Format, lw, sw, beq, ושמונה עמודות פלט.'],
+ [83,'The Complete Machine Cycle','מחזור המכונה המלא',['Fetch','Decode','Execute','Store'],'machinecycle','ctrl',
+  'השקף שם את ארבעת החלקים של המחזור על הדיאגרמה השלמה.',
+  '**1 Fetch**: שליפה מהזיכרון. **2 Decode**: פענוח וקריאת Registers. **3 Execute**: חישוב ב-ALU. **4 Store**: גישה לזיכרון וכתיבה ל-Register.',
+  'הבחירה מי עושה מה בכל שלב נעשית על ידי ה-Control.',
+  'דיאגרמה מלאה עם ארבעה חיצים אדומים גדולים עם שמות השלבים.'],
+ [84,'The CPU Stages','שלבי ה-CPU על הדיאגרמה',['IF','RR','EX','WB'],'machinecycle','ctrl',
+  'אותה דיאגרמה עם חמשת השלבים: §IF§, §RR§, §EX§, הרביעי (בשקף כתוב בטעות §RR§, והכוונה ל-§MEM§ של גישה לזיכרון) ו-§WB§ (חץ ירוק שחוזר ל-Register File).',
+  'ה-§WB§ סוגר את המחזור: הערך שחושב (או נקרא מהזיכרון) נכתב ל-Register.',
+  'לא כל פקודה עוברת בכל השלבים: למשל §sw§ לא כותבת ל-Register.',
+  'הדיאגרמה עם מלבנים ירוקים 1 IF, 2 RR, 3 EX, 4 RR, וחץ 5 WB.'],
+ [85,'Complete Datapath: R-type','הנתיב המלא: R-type',['add','R-type'],'controlunit','ctrl',
+  'בפקודה §add $1,$2,$3§ הדיאגרמה מדגישה רק את הרכיבים שפעילים.',
+  'קריאת Registers, ALU, וכתיבה חזרה ל-Register (עם §RegDst = 1§).',
+  'זיכרון הנתונים מושבת (באפור).',
+  'הדיאגרמה המלאה עם רכיבים פעילים בצבע ורכיבים לא פעילים באפור.'],
+ [86,'Complete Datapath: I-type (beq)','הנתיב המלא: I-type',['beq','sign-extend'],'controlunit','ctrl',
+  'בפקודה §beq $1,$2,0x0F13§: קוראים שני Registers, ה-ALU מחסר, ו-§Sign-extend§ מרחיב את ה-immediate ל-32 ביט.',
+  'ה-immediate עובר הזזה שמאלה ב-2, ומחובר ל-§pc+4§ ב-Adder השני.',
+  'קו §Zero§ וקו §Branch§ נכנסים לשער AND שקובע את ה-Mux של ה-PC. זיכרון הנתונים מושבת.',
+  'הדיאגרמה עם הנתיב המודגש דרך Sign-extend, Shift left 2 והשער AND.'],
+ [87,'Complete Datapath: J-type','הנתיב המלא: J-type',['j','Jump address'],'controlunit','jump',
+  'בפקודה §j 0x39A2F§ מוסיפים לדיאגרמה נתיב חדש לקפיצה.',
+  'מ-§instruction[25:0]§ (26 ביט) עוברים §Shift left 2§ (28 ביט), ומצטרפים ל-§PC+4[31:28]§ שמהווים את הביטים העליונים.',
+  'התוצאה §Jump address[31:0]§ נכנסת ל-Mux של ה-PC דרך קו בקרה חדש בשם §Jump§.',
+  'הדיאגרמה עם נתיב קפיצה בחלק העליון: Shift left 2, 26 ביט, 28 ביט ו-PC+4[31:28].']
+];
+const L7_SLIDES = L7_RAW.map(r => {
+  const o = { n: r[0], en: r[1], he: r[2], terms: r[3], s: [r[6], r[7], r[8]], v: r[9] };
+  if (r[4]) o.concept = r[4];
+  if (r[5]) o.lab = r[5];
+  return o;
+});
+
+const LECTURE_7 = {
+  dir: 'slides/l7/',
+  sprite: true,
+  labs: ['jump', 'ctrl', 'mcode'],
+  parts: [
+    { he: 'פתיחה', from: 1, to: 3 }, { he: 'beq ו-j: עדכון ה-PC', from: 4, to: 10 },
+    { he: 'כמה קבצים ו-Executable', from: 11, to: 19 }, { he: 'ה-Assembler', from: 20, to: 30 },
+    { he: 'ה-Linker', from: 31, to: 40 }, { he: 'CPU ומחזורי מכונה', from: 41, to: 46 },
+    { he: 'שליפת פקודה', from: 47, to: 50 }, { he: 'Data Paths', from: 51, to: 64 },
+    { he: 'Control Paths', from: 65, to: 74 }, { he: 'מימוש הבקרה', from: 75, to: 82 },
+    { he: 'המחזור המלא', from: 83, to: 87 }
+  ],
+  slides: L7_SLIDES,
+  concepts: [
+    { id: 'beqjump', he: 'beq: הסתעפות יחסית', en: 'Branch Offset', src: 'slides', srcLabel: 'שקפים 5–7', slides: [5, 6, 7], lab: 'jump',
+      lead: 'ב-beq ה-immediate הוא מספר פקודות לדלג ביחס ל-PC, כלומר כתובת יחסית ולא מוחלטת.',
+      sections: [
+        { h: 'הפורמט', p: '§beq§ ו-§bne§ הן פקודות I-type: §opcode(6) rs(5) rt(5) immediate(16)§. ה-immediate הוא מספר שלם **בסימן**.' },
+        { h: 'החישוב', p: '§pc_new = pc + offset × 4§. בשקף 7: §0x00400010 + 3×4 = 0x0040001c§. (בהרצאה 6 חישבנו את היעד מ-§PC+4§, כלומר מהפקודה שאחרי ה-beq. בשקף הנוסחה כתובה בקיצור, וכדאי להיצמד לדוגמאות שנפתרות בכיתה. בשני המקרים ה-offset נספר בפקודות.)' },
+        { h: 'הטווח', p: '16 ביט בסימן נותנים כ-§±2^15§ פקודות, כלומר בערך 128KB לכל כיוון. ליעד רחוק יותר מסתעפים אל פקודת §j§.' },
+        { h: 'למה לא כתובת מוחלטת', p: 'כתובת של 32 ביט לא נכנסת ב-16 הביטים שנשארים אחרי שני Registers ו-opcode. offset קטן מספיק לרוב הלולאות והתנאים.' }
+      ],
+      trap: 'ה-offset נמדד בפקודות ולא בבתים. במבחן שואלים "מה ה-immediate" וצריך לחלק את הפרש הכתובות ב-4.' },
+    { id: 'jaddr', he: 'j: קידוד כתובת ב-26 ביט', en: 'Jump Encoding', src: 'slides', srcLabel: 'שקפים 8–10', slides: [8, 9, 10], lab: 'jump',
+      lead: 'פקודת j שומרת רק 26 ביט מהכתובת: את השאר משחזרים מהעובדה שכתובות מיושרות לארבע ושהקפיצה נשארת באותו אזור של 256MB.',
+      sections: [
+        { h: 'קידוד (Assembler)', b: ['לוקחים את הכתובת בת 32 הביטים.', 'חותכים 2 ביטים תחתונים (תמיד 00).', 'חותכים 4 ביטים עליונים (אותו אזור כמו ה-PC).', 'נשארים 26 ביט.'] },
+        { h: 'פענוח (CPU)', b: ['מזיזים שמאלה ב-2 (§sll 2§) וחוזרים ל-28 ביט.', 'מצרפים 4 ביטים עליונים מה-PC הנוכחי.'] },
+        { h: 'הנוסחה', p: '§Address = pc[31:28] || (immediate << 2)§.' },
+        { h: 'הדוגמה מהשקף', p: '§loop = 0x0040000c§ מקודדת ל-§0x0100003§. בפענוח: §0x0100003 << 2 = 0x040000c§, ועם §pc[31:28] = 0§ מקבלים §0x0040000c§.' },
+        { h: 'מגבלה', p: '§j§ לא יכולה לקפוץ לאזור אחר של 256MB. לשם כך משתמשים ב-§jr§ עם כתובת מלאה ב-Register.' }
+      ],
+      trap: 'שוכחים שה-4 ביטים העליונים באים מה-PC ולא מהפקודה. ושוכחים להזיז ב-2.' },
+    { id: 'build', he: 'מקבצי Assembly להרצה', en: 'Build Pipeline', src: 'slides', srcLabel: 'שקפים 13–19', slides: [13, 14, 16, 17, 18, 19],
+      lead: 'תוכנית עוברת שלושה כלים: Assembler יוצר קבצי אובייקט, Linker מחבר אותם לקובץ הרצה, ו-Loader טוען אותו לזיכרון.',
+      sections: [
+        { h: 'כמה קבצים', p: 'כדי שתווית תיראה מקובץ אחר מסמנים §.globl§ (קוד) או §.extern§ (נתונים). מסמנים רק את הנחוץ כדי לא ליצור התנגשות שמות.' },
+        { h: 'Executable', p: 'קובץ שמכיל קוד ונתונים התחלתיים, ומיועד לארכיטקטורה אחת. מערכת ההפעלה מוצאת בו איפה לטעון ואיפה להתחיל.' },
+        { h: 'שלושת השלבים', b: ['**Build, שלב 1:** §.asm § → Assembler → §.o§ (כל קובץ בנפרד).', '**Build, שלב 2:** כל ה-§.o§ והספריות → Linker → §.bin§/§.exe§.', '**Execute:** Loader (חלק מה-OS) טוען לזיכרון ומריץ.'] },
+        { h: 'פריסת הזיכרון', p: 'קוד מ-§0x00400000§, נתונים סטטיים מ-§0x10010000§, ואחריהם Heap ו-Stack עד §0x80000000§.' }
+      ],
+      trap: 'מבלבלים בין Assembler ל-Linker: ה-Assembler עובד על קובץ אחד, ה-Linker רואה את כולם.' },
+    { id: 'assembler', he: 'ה-Assembler: שני מעברים', en: 'Assembler', src: 'slides', srcLabel: 'שקפים 18, 21–30', slides: [21, 24, 25, 26, 27, 28, 29, 30], lab: 'mcode',
+      lead: 'ה-Assembler מתרגם לקוד מכונה, פותר מה שאפשר, ומשאיר ל-Linker רשימה של מה שלא.',
+      sections: [
+        { h: 'שני התפקידים', b: ['תרגום קוד: Pseudo ← ISA, ו-ISA ← קוד מכונה.', 'פתרון סמלים: תווית ← כתובת לוגית, איפה שאפשר.'] },
+        { h: 'כתובות לוגיות', p: 'יחסיות לתחילת המקטע (§0x00400000§ לקוד, §0x10010000§ לנתונים). הכתובת הפיזית תיקבע ב-Linker.' },
+        { h: 'שתי טבלאות', b: ['**Symbol Table**: איפה כל תווית מוגדרת (או §UNDEF§ לחיצונית), מקטע וסוג (local או global).', '**Relocation Table**: אילו פקודות משתמשות בתווית שלא נפתרה, ובאיזה פורמט (§R_MIPS_26§, §HI16§, §LO16§).'] },
+        { h: 'מעבר 1', p: 'מרחיבים Pseudo Instructions, נותנים לכל פקודה כתובת לוגית ובונים את הטבלאות.' },
+        { h: 'מעבר 2', p: 'מחליפים תוויות מקומיות בכתובות או offsets, וממירים לקוד מכונה. §beq§ נפתרת לגמרי (offset יחסי), §j§ ו-§jal§ ל-§printInt§ נשארות ל-Linker.' }
+      ],
+      trap: 'אל תחשבו ש-beq דורשת Relocation: ה-offset יחסי, אז הזזת הקובץ כולו לא משנה אותו. קפיצות מוחלטות (j, jal) ו-la כן דורשות.' },
+    { id: 'linker', he: 'ה-Linker: קישור סטטי', en: 'Linker', src: 'slides', srcLabel: 'שקפים 19, 32–40', slides: [32, 33, 34, 35, 36, 37, 38, 39, 40],
+      lead: 'ה-Linker מסדר את הקבצים, הופך כתובות לוגיות לפיזיות, פותר חיצוניות, מעדכן את קוד המכונה ומדביק.',
+      sections: [
+        { h: 'חמשת השלבים', b: ['מוצאים את הקובץ עם §.globl main§ וקובעים סדר.', 'לכל Symbol Table: כתובת לוגית ← פיזית.', 'לכל Symbol Table: פתרון §UNDEF§ לכתובות מקבצים אחרים.', 'לכל Relocation Table: עדכון הכתובת בקוד המכונה.', 'הדבקת מקטעי הקוד ומקטעי הנתונים לפי הסדר.'] },
+        { h: 'כתובת פיזית', p: '§Physical = Logical + segment offset§. ה-offset הוא גודל הקבצים שהוצבו לפניו.' },
+        { h: 'הדוגמה מהשקפים', p: 'ב-prog.o יש 13 פקודות, ולכן §printInt§ ב-funcs.o נמצאת ב-§0x00400000 + 13×4 = 0x00400034§. הקוד המאוחד הוא §13×4 + 3×4 = 64§ בתים.' },
+        { h: 'החידון', p: '§string_length§ היא הפקודה הראשונה ב-f2: לוגית §0x00400000§, פיזית §0x00400000 + 8×4 = 0x00400020§ (8 פקודות ב-main).' }
+      ],
+      trap: 'את ה-offset של הקובץ השני מחשבים לפי מספר הפקודות **אחרי** הרחבת Pseudo Instructions, לא לפי מספר שורות המקור.' },
+    { id: 'machinecycle', he: 'מחזור המכונה וחמשת השלבים', en: 'Machine Cycle', src: 'slides', srcLabel: 'שקפים 43–46, 83–84', slides: [43, 44, 45, 46, 83, 84], lab: 'ctrl',
+      lead: 'כל פקודה עוברת שליפה, פענוח, ביצוע ושמירה, שאפשר לפרט לחמישה שלבים: IF, RR, EX, MEM, WB.',
+      sections: [
+        { h: 'ה-CPU מורכב משניים', b: ['**Data Paths**: השרירים. חישובים, קריאה וכתיבה, מבוצעים בנתיבים וברכיבים.', '**Control**: המוח. מפרש את הפקודה ומכוון את ה-Data Paths.'] },
+        { h: 'חמשת השלבים', b: ['**IF**: שליפת פקודה לפי ה-PC.', '**RR**: קריאת Registers (ופענוח).', '**EX**: חישוב ב-ALU.', '**MEM**: גישה לזיכרון נתונים (lw, sw).', '**WB**: כתיבת תוצאה ל-Register.'] },
+        { h: 'מי עובר איפה', p: 'R-type: IF, RR, EX, WB (בלי MEM). lw: כל החמישה. sw: IF, RR, EX, MEM (בלי WB). beq: IF, RR, EX (ועדכון PC). j: רק IF ועדכון PC.' },
+        { h: 'התת-קבוצה של הקורס', p: '§add, sub, and, or, slt§, §lw, sw, beq§ ו-§j§. בלי הזזות, כפל, חילוק ו-floats.' }
+      ],
+      trap: 'לא כל פקודה משתמשת בכל השלבים. כשאתם שואלים "האם פקודה X כותבת ל-Register", זה WB.' },
+    { id: 'fetch', he: 'שליפת פקודה', en: 'Instruction Fetch', src: 'slides', srcLabel: 'שקפים 47–50', slides: [47, 48, 49, 50], lab: 'ctrl',
+      lead: 'שליפה היא מעגל קטן: ה-PC מצביע על זיכרון הפקודות, ו-Adder מקדם אותו ב-4.',
+      sections: [
+        { h: 'שלושה רכיבים', b: ['**Instruction Memory**: מקטע ה-text. קריאה בלבד בזמן הרצה.', '**PC**: Register של 32 ביט, לא נגיש לתוכנית.', '**Adder**: ALU שמחווט לחיבור בלבד.'] },
+        { h: 'התנועה', p: 'בכל מחזור שעון: §PC_t+1 = PC_t + 4§, כי כל פקודה היא 4 בתים. ה-PC נכתב בקצה השעון.' },
+        { h: 'שינוי זרימה', p: 'בהסתעפות ובקפיצה המקור של ה-PC משתנה ל-Mux שבוחר בין §pc+4§ לבין כתובת היעד.' }
+      ],
+      trap: 'ה-PC מתקדם ב-4 ולא ב-1, כי הכתובות הן של בתים והפקודות הן של 4 בתים.' },
+    { id: 'datapath', he: 'ה-Data Path: מסלולי הנתונים', en: 'Datapath', src: 'slides', srcLabel: 'שקפים 52–64', slides: [52, 54, 56, 57, 59, 60, 62, 63, 64], lab: 'ctrl',
+      lead: 'ה-Datapath מחבר זיכרון פקודות, Register File, ALU וזיכרון נתונים, כך שכל פקודה בוחרת מסלול אחר דרכם.',
+      sections: [
+        { h: 'הרכיבים', b: ['Instruction Memory (.text), PC ושני Adders.', 'Register File עם שתי כניסות קריאה וכניסת כתיבה.', 'ALU.', 'Data Memory (.data).'] },
+        { h: 'add', p: 'קוראים §rs§ ו-§rt§, ה-ALU מחבר, ובשלב WB הערך נכתב ל-§rd§.' },
+        { h: 'lw', p: 'קוראים §rs§, ה-ALU מחבר אותו ל-immediate (חישוב כתובת), זיכרון הנתונים קורא, והערך נכתב ל-§rt§.' },
+        { h: 'sw', p: 'כמו lw עד חישוב הכתובת, אבל הערך שנכתב לזיכרון הוא §rt§ ואין כתיבה ל-Register.' },
+        { h: 'beq', p: 'ה-ALU מחסר §rs - rt§ ובודק אפס. Adder נוסף מחשב §pc+4 + (immediate << 2)§.' },
+        { h: 'מה חסר בדיאגרמה', p: 'Mux-ים וקווי בקרה: בלעדיהם אי אפשר לחבר חוטים סתם כך, כי כל רכיב מקבל קלט ממקורות שונים לפי הפקודה.' }
+      ],
+      trap: 'ב-lw וב-sw ה-ALU לא "עושה מתמטיקה", הוא מחשב כתובת (§base + offset§).' },
+    { id: 'controlpath', he: 'Control Paths וקווי הבקרה', en: 'Control Signals', src: 'slides', srcLabel: 'שקפים 66–74', slides: [66, 67, 68, 69, 70, 71, 72, 73, 74], lab: 'ctrl',
+      lead: 'ה-Control Unit מקבל את ה-OP Code ומוציא קווים שקובעים אילו נתיבים פעילים.',
+      sections: [
+        { h: 'שבעת הקווים', b: ['§Branch§: האם זו הסתעפות.', '§Mem2Reg§: מה נכתב ל-Register, תוצאת ALU או נתון מהזיכרון.', '§ALU operation§: איזו פעולה.', '§ALU Source§: האם הכניסה השנייה היא Register או immediate.', '§MemWrite§ ו-§MemRead§: כתיבה וקריאה בזיכרון.', '§RegWrite§: האם לכתוב ל-Register.'] },
+        { h: 'דוגמאות', b: ['§add§: RegWrite=1, ALU Source=0, ALU=+.', '§lw§: RegWrite=1, ALU Source=1, MemRead=1, ALU=+.', '§sw§: MemWrite=1, ALU Source=1, RegWrite=0, ALU=+.', '§beq§: Branch=1, ALU Source=0, ALU=−, כל השאר 0.'] },
+        { h: 'הערה על Mem2Reg', p: 'בשקפים 70–74 הערך 1 אומר "מה-ALU" ו-0 אומר "מהזיכרון", ואילו בטבלה בשקף 82 (MemtoReg) ההפך. זו שאלה של סימון בלבד: צריך לדעת איזו קלט של ה-Mux נבחר.' },
+        { h: 'מתי בחירה לא משנה', p: 'כשאין כתיבה ל-Register (§sw, beq§) לא משנה מה §Mem2Reg§ בוחר. מסמנים זאת ב-§X§ או בכוכבית.' }
+      ],
+      trap: 'ב-beq הערך שנבדק הוא §Zero§ מה-ALU: ההסתעפות מתבצעת רק כש-§Branch AND Zero§.' },
+    { id: 'alucontrol', he: 'ALUOp ו-ACU', en: 'ALU Control', src: 'slides', srcLabel: 'שקפים 76–80', slides: [76, 77, 78, 79, 80], lab: 'ctrl',
+      lead: 'ה-ALU צריך 4 ביטים של בקרה. ה-Control הראשי נותן 2 ביטי ALUOp, וה-ACU משלים אותם משדה func.',
+      sections: [
+        { h: 'הקודים של ה-ALU', b: ['§0000§ AND', '§0001§ OR', '§0010§ add', '§0110§ subtract', '§0111§ set on less than', '§1100§ NOR'] },
+        { h: 'למה שני רכיבים', p: 'פענוח ישיר של 6+6 ביטים הוא לוגיקה גדולה. מפצלים: הראשי מחליט "סוג" (2 ביט), וה-ACU מפרט.' },
+        { h: 'משמעות ALUOp', b: ['§00§: חיבור (lw, sw).', '§01§: חיסור (beq).', '§10§: R-type, מסתכלים על func.'] },
+        { h: 'func ב-R-type', b: ['§100000§ add ← §0010§', '§100010§ sub ← §0110§', '§100100§ AND ← §0000§', '§100101§ OR ← §0001§', '§101010§ slt ← §0111§'] }
+      ],
+      trap: 'ב-I-type אין שדה func, ולכן ה-ALUOp בלבד קובע. אל תחפשו func ב-lw.' },
+    { id: 'controlunit', he: 'ה-Control Unit המלא', en: 'Control Unit', src: 'slides', srcLabel: 'שקפים 81–87', slides: [81, 82, 85, 86, 87], lab: 'ctrl',
+      lead: 'הטבלה שמקשרת opcode לקווים היא כל ה-Control. ובה לכל פקודה יש "פרופיל".',
+      sections: [
+        { h: 'קלט ופלט', p: 'קלט: opcode (ביטים 31..26). פלט: §RegDst, ALUSrc, MemtoReg, RegWrite, MemRead, MemWrite, Branch§ ועוד §ALUOp§ של 2 ביט.' },
+        { h: 'הטבלה', b: ['**R-format**: 1,0,0,1,0,0,0, ALUOp=10', '**lw**: 0,1,1,1,1,0,0, ALUOp=00', '**sw**: X,1,X,0,0,1,0, ALUOp=00', '**beq**: X,0,X,0,0,0,1, ALUOp=01'] },
+        { h: 'RegDst', p: 'בוחר איזה שדה בפקודה הוא ה-Register היעד: §rd§ ב-R-type ו-§rt§ ב-I-type (lw).' },
+        { h: 'J-type', p: 'מוסיף נתיב שמזיז את §instruction[25:0]§ שמאלה ב-2 ומצרף §PC+4[31:28]§, וקו בקרה חדש §Jump§ שבוחר אותו ב-Mux של ה-PC.' }
+      ],
+      trap: 'שורת ה-X בטבלה לא אומרת "אפס": היא אומרת שהערך לא משפיע על התוצאה.' }
+  ],
+  questions: [
+    { id: 'l7q1', src: 'slides', srcLabel: 'שקף 7', topic: 'beq', slide: 7, q: 'ב-§beq $t0,$t1,0x3§ בכתובת §0x00400010§, איזו כתובת תקבל ה-PC אם התנאי נכון (לפי נוסחת ההרצאה §pc + offset×4§)?', ans: 2, opts: [
+      ['0x00400013', 'זה חיבור של 3 בלי כפל ב-4: ה-offset נמדד בפקודות, לא בבתים.'],
+      ['0x00400014', 'זה §pc + 4§, כלומר הפקודה הבאה.'],
+      ['0x0040001c', 'נכון. §0x00400010 + 3×4 = 0x0040001c§.'],
+      ['0x00400028', 'זה כפל של 3 ב-16 במקום ב-4.']] },
+    { id: 'l7q2', src: 'slides', srcLabel: 'שקף 7', topic: 'beq', slide: 7, q: 'מדוע ה-immediate של beq הוא מספר בסימן?', ans: 1, opts: [
+      ['כי אי אפשר לייצג מספר חיובי ב-16 ביט', 'אפשר לייצג, אבל זה לא הסיבה.'],
+      ['כי צריך לאפשר גם הסתעפות אחורה (לולאות)', 'נכון. offset שלילי קופץ לפקודה קודמת.'],
+      ['כי ה-ALU עובד רק בסימן', 'ה-ALU עובד בשתי הדרכים, והסימן כאן קובע את הכיוון.'],
+      ['כי ה-PC תמיד שלילי', 'ה-PC הוא כתובת, והסימן אינו חלק ממנו.']] },
+    { id: 'l7q3', src: 'slides', srcLabel: 'שקף 9', topic: 'j', slide: 9, q: 'מדוע ב-§j§ אפשר לחתוך את שני הביטים התחתונים של הכתובת?', ans: 0, opts: [
+      ['כי כתובות פקודה הן תמיד כפולות של 4, ולכן שני הביטים התחתונים הם 00', 'נכון.'],
+      ['כי הם תמיד 11', 'הם 00, לא 11.'],
+      ['כי הם לא נחוצים לשום דבר', 'הם נחוצים לפענוח, אבל אפשר לשחזר אותם כי הם תמיד 00.'],
+      ['כי ה-Assembler מוסיף אותם בעצמו מקובץ אחר', 'ה-CPU מוסיף אותם על ידי הזזה שמאלה ב-2.']] },
+    { id: 'l7q4', src: 'slides', srcLabel: 'שקף 10', topic: 'j', slide: 10, q: 'מאיפה נלקחים 4 הביטים העליונים של כתובת היעד ב-§j§?', ans: 3, opts: [
+      ['מהפקודה עצמה', 'בפקודה יש רק 26 ביט של כתובת.'],
+      ['מה-Register §$ra§', '$ra לא קשור לפענוח של j.'],
+      ['הם תמיד אפסים', 'הם נלקחים מה-PC, ולכן שונים באזורי זיכרון שונים.'],
+      ['מ-§pc[31:28]§, כלומר מה-PC הנוכחי', 'נכון. כך הקפיצה נשארת באותו אזור של 256MB.']] },
+    { id: 'l7q5', src: 'slides', srcLabel: 'שקף 10', topic: 'j', slide: 10, q: 'מה הכתובת שמתקבלת מפענוח §j§ עם שדה §0x0100003§ כש-§pc = 0x0040001c§?', ans: 1, opts: [
+      ['0x0100003', 'זה השדה כפי שהוא, בלי הזזה ובלי ביטים עליונים.'],
+      ['0x0040000c', 'נכון. §0x0100003 << 2 = 0x040000c§ ו-§pc[31:28] = 0§.'],
+      ['0x0400000c', 'חסר ספרה: 28 ביט הם 7 ספרות הקסה.'],
+      ['0x0040001c', 'זו כתובת ה-PC, לא היעד.']] },
+    { id: 'l7q6', src: 'slides', srcLabel: 'שקף 17', topic: 'Build', slide: 17, q: 'מה סדר הכלים בבנייה והרצה של תוכנית ב-Assembly?', ans: 2, opts: [
+      ['Linker, Assembler, Loader', 'ה-Linker עובד על קבצי אובייקט, שנוצרים ב-Assembler.'],
+      ['Loader, Linker, Assembler', 'ה-Loader הוא האחרון.'],
+      ['Assembler, Linker, Loader', 'נכון. קבצי §.asm§ ← §.o§ ← §.bin§ ← זיכרון.'],
+      ['Assembler, Loader, Linker', 'לא ניתן לטעון לפני שחיברנו.']] },
+    { id: 'l7q7', src: 'slides', srcLabel: 'שקף 13', topic: '.globl', slide: 13, q: 'לשם מה משתמשים ב-§.globl§?', ans: 0, opts: [
+      ['לסמן תווית קוד שקבצים אחרים יכולים לראות', 'נכון.'],
+      ['להגדיר משתנה נתונים גלובלי בזיכרון', 'לנתונים משתמשים ב-§.extern§ ובהגדרות במקטע §.data§.'],
+      ['לטעון ספרייה חיצונית', 'זה תפקיד ה-Linker.'],
+      ['לתרגם Pseudo Instruction', 'זה תפקיד ה-Assembler.']] },
+    { id: 'l7q8', src: 'slides', srcLabel: 'שקף 26', topic: 'Assembler', slide: 26, q: 'מה מתאר ה-Relocation Table?', ans: 1, opts: [
+      ['איפה כל תווית מוגדרת', 'זה ה-Symbol Table.'],
+      ['אילו שורות בקובץ משתמשות בתווית שעדיין לא נפתרה', 'נכון.'],
+      ['כמה בתים תופס כל מקטע', 'זה ה-Header.'],
+      ['סדר הקבצים לקישור', 'זה נקבע על ידי ה-Linker.']] },
+    { id: 'l7q9', src: 'slides', srcLabel: 'שקף 29', topic: 'Assembler', slide: 29, q: 'איזו שורה במעבר 2 נשארת עם placeholder ולא נפתרת על ידי ה-Assembler?', ans: 3, opts: [
+      ['§beq $8,$9,exit§', 'הוא נפתר ל-offset, כי ה-offset יחסי ולא משתנה בקישור.'],
+      ['§j loop§', 'התווית §loop§ מקומית, ולכן נפתרת לכתובת לוגית (§0x0040000c§).'],
+      ['§addi $8,$8,1§', 'אין בה תווית.'],
+      ['§jal printInt§', 'נכון. §printInt§ מוגדרת בקובץ אחר, ולכן נשארת §0x00000000§ ל-Linker.']] },
+    { id: 'l7q10', src: 'slides', srcLabel: 'שקף 35', topic: 'Linker', slide: 35, q: 'prog.o מכיל 13 פקודות (אחרי הרחבה) ו-funcs.o אחריו. מהי הכתובת הפיזית של הפקודה הראשונה ב-funcs.o?', ans: 2, opts: [
+      ['0x00400000', 'זו הפקודה הראשונה של prog.o.'],
+      ['0x0040000d', 'זה 13 בתים, לא 13 פקודות.'],
+      ['0x00400034', 'נכון. §0x00400000 + 13×4 = 0x00400034§.'],
+      ['0x10010000', 'זה תחילת מקטע הנתונים.']] },
+    { id: 'l7q11', src: 'slides', srcLabel: 'שקף 40', topic: 'Linker', slide: 40, q: 'בחידון: ב-f1.asm יש 8 פקודות (אחרי הרחבה), ו-§string_length§ היא הפקודה הראשונה ב-f2.asm. מהי הכתובת הפיזית שלה?', ans: 1, opts: [
+      ['0x00400008', 'זה 8 בתים, לא 8 פקודות.'], ['0x00400020', 'נכון. §0x00400000 + 8×4§.'], ['0x00400000', 'זו הכתובת הלוגית ב-f2.o.'], ['0x00400040', 'זה 16 פקודות.']] },
+    { id: 'l7q12', src: 'slides', srcLabel: 'שקף 44', topic: 'מחזור', slide: 44, q: 'באיזה שלב נכתבת תוצאת פקודת §add§ ל-Register?', ans: 3, opts: [
+      ['IF', 'ב-IF נשלפת הפקודה.'], ['EX', 'ב-EX מחושבת התוצאה אך עוד לא נכתבת.'], ['MEM', 'add לא ניגשת לזיכרון נתונים.'], ['WB', 'נכון. Write Back.']] },
+    { id: 'l7q13', src: 'slides', srcLabel: 'שקפים 60–63', topic: 'Datapath', slide: 60, q: 'מה מחשב ה-ALU בפקודה §lw $1, 4($2)§?', ans: 0, opts: [
+      ['את הכתובת §$2 + 4§', 'נכון. ה-ALU משמש לחישוב כתובת הזיכרון.'],
+      ['את הערך שיישמר ב-§$1§', 'הערך בא מזיכרון הנתונים, לא מה-ALU.'],
+      ['את §$1 + $2§', 'לא. §$1§ הוא היעד.'],
+      ['את §PC + 4§', 'זה ה-Adder של שליפת הפקודה.']] },
+    { id: 'l7q14', src: 'slides', srcLabel: 'שקף 73', topic: 'Control', slide: 73, q: 'מהם ערכי §RegWrite§ ו-§MemWrite§ ב-§sw§?', ans: 2, opts: [
+      ['RegWrite=1, MemWrite=1', 'sw לא כותבת ל-Register.'],
+      ['RegWrite=1, MemWrite=0', 'זה בערך lw (כאן MemWrite=0 ו-MemRead=1).'],
+      ['RegWrite=0, MemWrite=1', 'נכון. sw כותבת רק לזיכרון.'],
+      ['RegWrite=0, MemWrite=0', 'זה beq.']] },
+    { id: 'l7q15', src: 'slides', srcLabel: 'שקף 74', topic: 'Control', slide: 74, q: 'מתי ה-PC מקבל את כתובת היעד ב-§beq§?', ans: 1, opts: [
+      ['כש-§Branch = 1§ בלבד', 'זה לא מספיק: צריך גם שהשוואה תצא שווה.'],
+      ['כש-§Branch = 1§ **וגם** קו §Zero§ של ה-ALU דולק', 'נכון. ה-ALU מחסר ו-§Zero§ אומר שהערכים שווים.'],
+      ['כש-§Zero = 1§ בלבד', 'ב-lw ו-sw ייתכן שגם Zero דולק בלי שום הסתעפות, ולכן צריך Branch.'],
+      ['תמיד', 'רק כשהתנאי מתקיים.']] },
+    { id: 'l7q16', src: 'slides', srcLabel: 'שקף 79', topic: 'ACU', slide: 79, q: 'מה ערך ה-§ALUOp§ ב-§beq§ ואיזו פעולה ה-ALU מבצע?', ans: 3, opts: [
+      ['00, חיבור', 'זה lw ו-sw.'], ['10, לפי func', 'זה R-type.'], ['11, חיבור', 'אין ALUOp כזה בקורס.'], ['01, חיסור', 'נכון. חיסור כדי לבדוק שוויון.']] },
+    { id: 'l7q17', src: 'slides', srcLabel: 'שקף 79', topic: 'ACU', slide: 79, q: 'מהו קוד הבקרה של ה-ALU עבור §slt§ (R-type, func = 101010)?', ans: 2, opts: [
+      ['0010', 'זה add.'], ['0110', 'זה subtract.'], ['0111', 'נכון. set on less than.'], ['1100', 'זה NOR.']] },
+    { id: 'l7q18', src: 'slides', srcLabel: 'שקף 82', topic: 'Control Unit', slide: 82, q: 'לפי טבלת ה-Control Unit, איזו שורה נכונה ל-§lw§?', ans: 0, opts: [
+      ['RegDst=0, ALUSrc=1, MemtoReg=1, RegWrite=1, MemRead=1, MemWrite=0, Branch=0, ALUOp=00', 'נכון.'],
+      ['RegDst=1, ALUSrc=0, MemtoReg=0, RegWrite=1, MemRead=0, MemWrite=0, Branch=0, ALUOp=10', 'זה R-format.'],
+      ['RegDst=X, ALUSrc=1, MemtoReg=X, RegWrite=0, MemRead=0, MemWrite=1, Branch=0, ALUOp=00', 'זה sw.'],
+      ['RegDst=X, ALUSrc=0, MemtoReg=X, RegWrite=0, MemRead=0, MemWrite=0, Branch=1, ALUOp=01', 'זה beq.']] },
+    { id: 'l7q19', src: 'slides', srcLabel: 'שקף 87', topic: 'J-type', slide: 87, q: 'איך מחושבת כתובת הקפיצה ב-Datapath של §j§?', ans: 1, opts: [
+      ['ה-ALU מחבר את ה-PC ל-immediate', 'זה חישוב של branch, ולא של j.'],
+      ['§instruction[25:0]§ מוזז שמאלה ב-2 ומצורף ל-§PC+4[31:28]§', 'נכון.'],
+      ['הכתובת נקראת מ-Register', 'זה §jr§.'],
+      ['הכתובת מחושבת ב-Linker ונשמרת בזיכרון הנתונים', 'ה-Linker כותב אותה בפקודה, לא בזיכרון נתונים.']] }
+  ]
+};
+
+
+const CONTENT = { 1: LECTURE_1, 2: LECTURE_2, 3: LECTURE_3, 4: LECTURE_4, 5: LECTURE_5, 6: LECTURE_6, 7: LECTURE_7 };
 const LAB_META = {
   transistor: { he: 'מעבדת הטרנזיסטור', en: 'Transistor Lab', desc: 'הדליקו את ה-Gate, ראו אלקטרונים זורמים, וחברו שני טרנזיסטורים לשער AND או OR.', slides: [19, 20] },
   vn: { he: 'המחשב הזעיר', en: 'Von Neumann Machine', desc: 'מעבד של 8 ביט עם 16 תאי זיכרון. הריצו Fetch → Decode → Execute → Store צעד אחר צעד, ושנו ביטים כדי לשנות את התוכנית.', slides: [26, 27, 28, 45] },
@@ -5691,7 +6340,7 @@ function CourseNav({ lecture, onPick, pctOf }) {
       </div>
       <div className="mt-4 panel p-3 text-[length:calc(13px*var(--tz,1.2))] text-muted leading-relaxed">
         <span className="label block mb-1">מקרא</span>
-        נורה ירוקה = תוכן מלא (הרצאות 1–6). שאר ההרצאות כבר מחוברות לממשק ויתמלאו בהמשך.
+        נורה ירוקה = תוכן מלא (הרצאות 1–7). שאר ההרצאות כבר מחוברות לממשק ויתמלאו בהמשך.
       </div>
     </nav>`;
 }
@@ -6708,6 +7357,159 @@ Object.assign(LAB_GUIDES, {
   }
 });
 EXTRA_LABS.stack = StackLab; EXTRA_LABS.mcode = McodeLab;
+/* ======================================================================
+   LECTURE 7 LABS: address calculator (beq / j) and control-unit explorer
+   ====================================================================== */
+const jxParse = (t) => { t = String(t || '').trim(); if (!/^(0x[0-9a-f]+|-?\d+)$/i.test(t)) return null; const v = Number(t); return Number.isFinite(v) ? v : null; };
+const jxH = (n, w = 8) => '0x' + (n >>> 0).toString(16).padStart(w, '0');
+function JumpLab({ askTutor, progress, setProgress, award }) {
+  const mission = useMission(progress, setProgress, award);
+  const [bAddr, setBAddr] = useState('0x00400018');
+  const [off, setOff] = useState('3');
+  const [tgt, setTgt] = useState('0x0040000c');
+  const [pc, setPc] = useState('0x0040001c');
+  const [rev, setRev] = useState('0x00400000');
+  const a = jxParse(bAddr), o = jxParse(off), t = jxParse(tgt), p = jxParse(pc), r = jxParse(rev);
+  const beqT = a !== null && o !== null ? (a + 4 + o * 4) >>> 0 : null;
+  const beqOk = o !== null && o >= -32768 && o <= 32767;
+  const imm16 = o !== null ? ((o & 0xffff) >>> 0).toString(2).padStart(16, '0') : '';
+  const revOff = a !== null && r !== null ? ((r - (a + 4)) / 4) : null;
+  const revOk = revOff !== null && Number.isInteger(revOff) && revOff >= -32768 && revOff <= 32767;
+  let jf = null;
+  if (t !== null && p !== null) {
+    const bits = (t >>> 0).toString(2).padStart(32, '0');
+    const field = bits.slice(4, 30);
+    const same = ((t >>> 28) === (p >>> 28));
+    const aligned = (t & 3) === 0;
+    const dec = (((p >>> 28) << 28) | (parseInt(field, 2) << 2)) >>> 0;
+    jf = { bits, field, same, aligned, dec, hex: parseInt(field, 2) };
+  }
+  useEffect(() => { if (jf && jf.same && jf.aligned && beqT !== null) mission('jump-ok', 15, 'חישבתם offset ו-Address וקיבלתם יעד תקין'); }, [jf && jf.dec, beqT]);
+  const tag = (txt, tone) => html`<span className="chip" style=${{ color: tone === 'bad' ? 'var(--bad)' : 'var(--good)', borderColor: 'currentColor' }}>${txt}</span>`;
+  return html`<div>
+    <${LabHead} title="מחשבון כתובות: beq ו-j" sub="שחקו עם כתובות ו-offsets, וראו איך ה-CPU מחשב את ה-PC הבא ואיך הכתובת נדחסת ל-26 ביט.">
+      <${L45Ask} askTutor=${askTutor} q="תסביר לי למה ב-j חותכים 2 ביטים תחתונים ו-4 ביטים עליונים, ומה קורה אם היעד נמצא באזור זיכרון אחר." />
+    <//>
+    <div className="grid lg:grid-cols-2 gap-4">
+      <${L45Part} t="חלק 1 · beq: offset ← יעד" sub="הנוסחה: יעד = כתובת ה-beq + 4 + offset × 4">
+        <div className="flex flex-col gap-2 mono" dir="ltr">
+          <label className="flex items-center gap-2">כתובת ה-beq <input className="inp mono" value=${bAddr} onInput=${e => setBAddr(e.target.value)} style=${{ width: '11em' }} /></label>
+          <label className="flex items-center gap-2">offset (בפקודות) <input className="inp mono" value=${off} onInput=${e => setOff(e.target.value)} style=${{ width: '7em' }} /></label>
+        </div>
+        <div className="mt-3 text-[length:calc(15px*var(--tz,1.2))]">
+          ${beqT === null ? html`<span style=${{ color: 'var(--bad)' }}>הכניסו מספרים תקינים (עשרוני או 0x…)</span>` : html`<div>
+            <div>היעד: <b className="mono" dir="ltr">${jxH(beqT)}</b></div>
+            <div className="mono text-[length:calc(13px*var(--tz,1.2))] text-muted mt-1" dir="ltr">${jxH(a)} + 4 + (${o} × 4) = ${jxH(beqT)}</div>
+            <div className="mono mt-1" dir="ltr">immediate (16 ביט): <b>${imm16}</b></div>
+            <div className="mt-1">${beqOk ? tag('נכנס ב-16 ביט') : tag('חורג מטווח ה-beq, צריך j', 'bad')}</div></div>`}
+        </div>
+        <div className="mt-4 pt-3 border-t" style=${{ borderColor: 'var(--line)' }}>
+          <div className="label mb-1">הפוך: יש לי יעד, מה ה-offset?</div>
+          <label className="flex items-center gap-2 mono" dir="ltr">יעד <input className="inp mono" value=${rev} onInput=${e => setRev(e.target.value)} style=${{ width: '11em' }} /></label>
+          <div className="mt-2 text-[length:calc(15px*var(--tz,1.2))]">${revOff === null ? '' : !Number.isInteger(revOff) ? html`<span style=${{ color: 'var(--bad)' }}>ההפרש לא מתחלק ב-4: היעד אינו כתובת פקודה</span>` : html`<span>offset = <b className="mono" dir="ltr">${revOff}</b> ${revOk ? '' : tag('חורג מהטווח', 'bad')}</span>`}</div>
+        </div>
+      <//>
+      <${L45Part} t="חלק 2 · j: כתובת ← 26 ביט ← כתובת" sub="Address = pc[31:28] ‖ immediate << 2">
+        <div className="flex flex-col gap-2 mono" dir="ltr">
+          <label className="flex items-center gap-2">יעד הקפיצה <input className="inp mono" value=${tgt} onInput=${e => setTgt(e.target.value)} style=${{ width: '11em' }} /></label>
+          <label className="flex items-center gap-2">ה-PC הנוכחי <input className="inp mono" value=${pc} onInput=${e => setPc(e.target.value)} style=${{ width: '11em' }} /></label>
+        </div>
+        ${!jf ? html`<p style=${{ color: 'var(--bad)' }} className="mt-3">הכניסו כתובות תקינות.</p>` : html`<div className="mt-3 flex flex-col gap-2">
+          <div className="mono text-[length:calc(13px*var(--tz,1.2))]" dir="ltr">
+            <span style=${{ color: 'var(--bad)', textDecoration: 'line-through' }}>${jf.bits.slice(0, 4)}</span><span style=${{ color: 'var(--good)', fontWeight: 700 }}>${jf.bits.slice(4, 30)}</span><span style=${{ color: 'var(--bad)', textDecoration: 'line-through' }}>${jf.bits.slice(30)}</span>
+          </div>
+          <div className="text-[length:calc(12.5px*var(--tz,1.2))] text-muted">אדום: ביטים שנחתכים (4 עליונים ו-2 תחתונים). ירוק: 26 הביטים שנשמרים בפקודה.</div>
+          <div className="mono" dir="ltr">שדה Address: <b>${jxH(jf.hex, 7)}</b></div>
+          <div className="mono" dir="ltr">פענוח בחומרה: ${jxH(p >>> 0).slice(0, 3)}[31:28] ‖ (שדה << 2) = <b>${jxH(jf.dec)}</b></div>
+          <div className="flex flex-wrap gap-2">
+            ${jf.aligned ? tag('מיושרת ל-4') : tag('הכתובת לא כפולה של 4', 'bad')}
+            ${jf.same ? tag('אותו אזור של 256MB') : tag('אזור אחר: j לא תגיע, צריך jr', 'bad')}
+            ${jf.dec === (t >>> 0) ? tag('הפענוח מחזיר את היעד המקורי') : tag('הפענוח שונה מהיעד', 'bad')}
+          </div></div>`}
+      <//>
+    </div>
+  </div>`;
+}
+
+const CX_SIG = ['RegDst', 'ALUSrc', 'MemtoReg', 'RegWrite', 'MemRead', 'MemWrite', 'Branch', 'Jump', 'ALUOp'];
+const CX_INS = {
+  add: { t: 'R', asm: 'add $1, $2, $3', sig: ['1', '0', '0', '1', '0', '0', '0', '0', '10'], alu: '0010', st: [1, 1, 1, 0, 1], note: 'R-type: שני Registers נקראים, ה-ALU מחשב לפי func, והתוצאה נכתבת ל-rd.' },
+  sub: { t: 'R', asm: 'sub $1, $2, $3', sig: ['1', '0', '0', '1', '0', '0', '0', '0', '10'], alu: '0110', st: [1, 1, 1, 0, 1], note: 'אותם קווים כמו add. ההבדל היחיד הוא ב-func, ולכן ה-ACU מוציא 0110.' },
+  and: { t: 'R', asm: 'and $1, $2, $3', sig: ['1', '0', '0', '1', '0', '0', '0', '0', '10'], alu: '0000', st: [1, 1, 1, 0, 1], note: 'R-type רגילה: ה-ALU מבצע AND (0000).' },
+  or: { t: 'R', asm: 'or $1, $2, $3', sig: ['1', '0', '0', '1', '0', '0', '0', '0', '10'], alu: '0001', st: [1, 1, 1, 0, 1], note: 'R-type רגילה: ה-ALU מבצע OR (0001).' },
+  slt: { t: 'R', asm: 'slt $1, $2, $3', sig: ['1', '0', '0', '1', '0', '0', '0', '0', '10'], alu: '0111', st: [1, 1, 1, 0, 1], note: 'R-type: ה-ALU בודק אם $2 < $3 ומחזיר 1 או 0 (0111).' },
+  lw: { t: 'I', asm: 'lw $1, 4($2)', sig: ['0', '1', '1', '1', '1', '0', '0', '0', '00'], alu: '0010', st: [1, 1, 1, 1, 1], note: 'I-type: ה-ALU מחבר $2 ו-immediate לכתובת, הזיכרון נקרא, והערך נכתב ל-rt (RegDst=0).' },
+  sw: { t: 'I', asm: 'sw $1, 8($2)', sig: ['X', '1', 'X', '0', '0', '1', '0', '0', '00'], alu: '0010', st: [1, 1, 1, 1, 0], note: 'I-type: אותו חישוב כתובת כמו lw, אבל כותבים לזיכרון ולא ל-Register. X כי אין כתיבה ל-Register.' },
+  beq: { t: 'I', asm: 'beq $1, $2, 8', sig: ['X', '0', 'X', '0', '0', '0', '1', '0', '01'], alu: '0110', st: [1, 1, 1, 0, 0], note: 'I-type: ה-ALU מחסר ובודק Zero. אם Branch ו-Zero דולקים, ה-PC מקבל את כתובת היעד.' },
+  j: { t: 'J', asm: 'j 0x39A2F', sig: ['X', 'X', 'X', '0', '0', '0', '0', '1', 'XX'], alu: '—', st: [1, 0, 0, 0, 0], note: 'J-type: ה-ALU לא משתתף. הקו Jump בוחר ב-Mux של ה-PC את הכתובת שנבנתה מ-instruction[25:0] ומ-PC+4[31:28].' }
+};
+function CtrlLab({ askTutor, progress, setProgress, award }) {
+  const mission = useMission(progress, setProgress, award);
+  const [ins, setIns] = useState('add');
+  const [quiz, setQuiz] = useState(false);
+  const [guess, setGuess] = useState({});
+  const [checked, setChecked] = useState(false);
+  const [seen, setSeen] = useState({ add: 1 });
+  const d = CX_INS[ins];
+  useEffect(() => { setGuess({}); setChecked(false); setSeen(s => ({ ...s, [ins]: 1 })); }, [ins, quiz]);
+  useEffect(() => { if (['add', 'lw', 'sw', 'beq', 'j'].every(k => seen[k])) mission('ctrl-all', 15, 'עברתם על כל סוגי הפקודות ב-Control'); }, [seen]);
+  const opts = (k) => k === 'ALUOp' ? ['00', '01', '10'] : ['0', '1', 'X'];
+  const ok = (k, i) => { const w = d.sig[i], g = guess[k]; return g === w || (w === 'X' && g !== undefined) || (k === 'ALUOp' && w === 'XX' && g !== undefined); };
+  const allOk = quiz && checked && CX_SIG.every((k, i) => ok(k, i));
+  useEffect(() => { if (allOk) mission('ctrl-quiz-' + ins, 10, 'ניחשתם נכון את כל קווי הבקרה של ' + ins); }, [allOk]);
+  const stages = ['IF', 'RR', 'EX', 'MEM', 'WB'];
+  const stNote = { IF: 'שליפת הפקודה לפי ה-PC (תמיד)', RR: 'קריאת Registers (ופענוח)', EX: 'חישוב ב-ALU', MEM: 'גישה לזיכרון נתונים', WB: 'כתיבת התוצאה ל-Register' };
+  return html`<div>
+    <${LabHead} title="לוח הבקרה של ה-CPU" sub="בחרו פקודה וראו אילו קווי בקרה דולקים, באילו שלבים היא עוברת, ומה ה-ALU מבצע. אפשר גם לנסות לנחש.">
+      <${L45Ask} askTutor=${askTutor} q=${'תסביר לי למה ב-' + ins + ' קווי הבקרה הם כפי שהם, ומה היה קורה אם אחד מהם היה הפוך.'} />
+    <//>
+    <div className="flex flex-wrap items-center gap-2 mb-3">
+      ${Object.keys(CX_INS).map(k => html`<button key=${k} className=${'btn sm mono' + (ins === k ? ' primary' : '')} onClick=${() => setIns(k)} aria-pressed=${ins === k}>${k}</button>`)}
+      <span className="flex-1"></span>
+      <button className=${'btn sm' + (quiz ? ' primary' : '')} onClick=${() => setQuiz(q => !q)} aria-pressed=${quiz}>${quiz ? 'חזרה לתצוגה' : 'מצב ניחוש'}</button>
+    </div>
+    <div className="grid lg:grid-cols-2 gap-4">
+      <${L45Part} t=${'הפקודה: ' + d.asm} sub=${d.t + '-type'}>
+        <p className="text-[length:calc(15px*var(--tz,1.2))] leading-relaxed mb-3">${fmt(d.note)}</p>
+        <div className="flex flex-wrap gap-2" dir="ltr">${stages.map((s, k) => html`<div key=${s} className="rounded-lg border px-3 py-1.5 text-center" style=${{ borderColor: d.st[k] ? 'var(--good)' : 'var(--line)', background: d.st[k] ? 'var(--good-soft)' : 'transparent', opacity: d.st[k] ? 1 : .45 }}><div className="mono font-semibold">${s}</div><div className="text-[length:calc(11px*var(--tz,1.2))]" style=${{ maxWidth: '8em' }}>${stNote[s]}</div></div>`)}</div>
+        <p className="text-[length:calc(12.5px*var(--tz,1.2))] text-muted mt-2">ירוק: השלב פעיל בפקודה זו.</p>
+      <//>
+      <${L45Part} t="קווי הבקרה" sub=${quiz ? 'לחצו על כל ערך כדי להחליף, ואז "בדיקה"' : 'ערכי ה-Control Unit לפקודה'}>
+        <div className="grid grid-cols-3 gap-2" dir="ltr">
+          ${CX_SIG.map((k, i) => { const g = guess[k]; const shown = quiz ? (g === undefined ? '?' : g) : d.sig[i]; const col = quiz && checked ? (ok(k, i) ? 'var(--good)' : 'var(--bad)') : 'var(--line)';
+            return html`<button key=${k} disabled=${!quiz} onClick=${() => { const o = opts(k); setChecked(false); setGuess(s => ({ ...s, [k]: o[(o.indexOf(s[k]) + 1) % o.length] })); }} className="rounded-lg border p-2 text-center" style=${{ borderColor: col, background: 'var(--surface)', cursor: quiz ? 'pointer' : 'default' }}>
+              <div className="mono text-[length:calc(11.5px*var(--tz,1.2))] text-muted">${k}</div>
+              <div className="mono font-semibold text-[length:calc(18px*var(--tz,1.2))]">${shown}</div></button>`; })}
+        </div>
+        <div className="mt-3 mono" dir="ltr">ALU control (4 ביט מה-ACU): <b>${quiz ? '—' : d.alu}</b></div>
+        ${quiz && html`<div className="mt-3 flex items-center gap-2"><button className="btn sm primary" onClick=${() => setChecked(true)}>בדיקה</button>${checked && html`<span style=${{ color: allOk ? 'var(--good)' : 'var(--bad)' }}>${allOk ? 'מצוין, הכול נכון.' : 'יש שגיאות באדום. X מקבל כל ערך שבחרתם.'}</span>`}${checked && !allOk && html`<button className="btn sm" onClick=${() => setGuess(Object.fromEntries(CX_SIG.map((k, i) => [k, d.sig[i] === 'XX' ? '00' : d.sig[i]])))}>הצג פתרון</button>`}</div>`}
+        <p className="text-[length:calc(12.5px*var(--tz,1.2))] text-muted mt-2">הערה: בשקפים 70-74 הסימון של Mem2Reg הפוך מהטבלה בשקף 82. כאן משתמשים בסימון של הטבלה: 1 אומר שהערך נלקח מהזיכרון.</p>
+      <//>
+    </div>
+  </div>`;
+}
+Object.assign(LAB_META, {
+  jump: { he: 'מחשבון beq ו-j', en: 'Branch and Jump Calculator', desc: 'חישוב יעד של beq מ-offset ולהפך, וקידוד כתובת j ל-26 ביט ופענוחה בחזרה.', slides: [7, 9, 10, 64, 87] },
+  ctrl: { he: 'לוח הבקרה של ה-CPU', en: 'Control Unit Board', desc: 'לכל פקודה: קווי הבקרה, שלבי IF עד WB וקוד ה-ALU. עם מצב ניחוש.', slides: [44, 70, 72, 73, 74, 79, 82] }
+});
+Object.assign(LAB_GUIDES, {
+  jump: {
+    what: 'מחשבון עם שני חלקים. בחלק הראשון בוחרים כתובת של beq ו-offset ורואים לאן היא קופצת, ואפשר גם להפוך. בחלק השני מזינים יעד ל-j ורואים איך הוא נדחס ל-26 ביט ומתפענח.',
+    analogy: ['הוראות דרך מול כתובת מלאה', 'beq אומרת "לך 3 בניינים קדימה" (יחסית לאן שאתה עומד), ו-j אומרת "לך לרחוב מסוים" אבל בלי לכתוב את שם האזור, כי אתה כבר נמצא בו.'],
+    glossary: [['offset', 'מספר פקודות לדלג, ב-beq.'], ['immediate (16 ביט)', 'שדה ה-offset בפקודת I-type.'], ['Address (26 ביט)', 'שדה היעד בפקודת J-type, אחרי חיתוך.'], ['256MB', 'גודל האזור שאליו j יכולה לקפוץ.']],
+    steps: ['בחלק 1 נסו offset 3 וכתובת 0x00400018. מה היעד?', 'שנו את ה-offset ל-−3. איך נראה ה-immediate בבינארי?', 'הזינו יעד שנמצא רחוק (offset גדול מ-32767) וראו את האזהרה.', 'בחלק 2 הזינו יעד 0x0040000c ו-PC 0x0040001c. מה השדה?', 'שנו את היעד ל-0x10010000. למה j לא מצליחה?'],
+    why: 'במבחן יש חישוב ידני של יעד beq, ושל שדה Address ב-j. כאן אפשר לבדוק את החישובים.'
+  },
+  ctrl: {
+    what: 'מראה לכל פקודה מה ה-Control Unit שולח לרכיבים: אילו קווים דולקים, איזה קוד נכנס ל-ALU ובאילו שלבים הפקודה עוברת.',
+    analogy: ['לוח מתגים של חדר שליטה', 'כל פקודה היא "תרחיש" שמחליף את מצב המתגים: בלי לשנות את הרכיבים עצמם, רק את הנתיבים שפעילים.'],
+    glossary: [['RegDst', 'מאיזה שדה נלקח Register היעד (rd או rt).'], ['ALUSrc', 'הכניסה השנייה ל-ALU: Register (0) או immediate (1).'], ['MemtoReg', 'מה נכתב ל-Register: ALU (0) או זיכרון (1).'], ['ALUOp', 'שני ביטים שה-ACU משלים בעזרת func.'], ['X', 'לא משנה.']],
+    steps: ['עברו על add, lw, sw, beq ו-j וראו אילו שלבים פעילים בכל אחת.', 'שימו לב שב-sw וב-beq RegWrite כבוי.', 'עברו בין add, sub, and, or ו-slt: אילו קווים משתנים? (רק ה-ALU control.)', 'הפעילו מצב ניחוש ונסו לנחש את הקווים של lw.', 'חזרו על זה עם beq ו-sw וראו איפה X מותר.'],
+    why: 'שאלות על Control Unit במבחן הן בדיוק כאלה: "מה ערכי הקווים ב-lw" או "איזו פקודה היא עם RegWrite=0 ו-MemWrite=1".'
+  }
+});
+EXTRA_LABS.jump = JumpLab; EXTRA_LABS.ctrl = CtrlLab;
+
 
 
 function Labs(props) {
@@ -8337,7 +9139,7 @@ function SlideFull({ content, s, total, prev, next, onClose }) {
   </div>`;
 }
 
-const SITE_FILES = ["3c54c593-______3.pdf", "c0ce3710-______1.pdf", "pdf/tut2.pdf", "pdf/tut4.pdf", "pdf/tut5.pdf", "slides/l2/s-01.jpg", "slides/l2/s-02.jpg", "slides/l2/s-03.jpg", "slides/l2/s-04.jpg", "slides/l2/s-05.jpg", "slides/l2/s-06.jpg", "slides/l2/s-07.jpg", "slides/l2/s-08.jpg", "slides/l2/s-09.jpg", "slides/l2/s-10.jpg", "slides/l2/s-11.jpg", "slides/l2/s-12.jpg", "slides/l2/s-13.jpg", "slides/l2/s-14.jpg", "slides/l2/s-15.jpg", "slides/l2/s-16.jpg", "slides/l2/s-17.jpg", "slides/l2/s-18.jpg", "slides/l2/s-19.jpg", "slides/l2/s-20.jpg", "slides/l2/s-21.jpg", "slides/l2/s-22.jpg", "slides/l2/s-23.jpg", "slides/l2/s-24.jpg", "slides/l2/s-25.jpg", "slides/l2/s-26.jpg", "slides/l2/s-27.jpg", "slides/l2/s-28.jpg", "slides/l2/s-29.jpg", "slides/l2/s-30.jpg", "slides/l2/s-31.jpg", "slides/l2/s-32.jpg", "slides/l2/s-33.jpg", "slides/l2/s-34.jpg", "slides/l2/s-35.jpg", "slides/l2/s-36.jpg", "slides/l2/s-37.jpg", "slides/l2/s-38.jpg", "slides/l2/s-39.jpg", "slides/l2/s-40.jpg", "slides/l2/s-41.jpg", "slides/l2/s-42.jpg", "slides/l2/s-43.jpg", "slides/l2/s-44.jpg", "slides/l2/s-45.jpg", "slides/l2/s-46.jpg", "slides/l2/s-47.jpg", "slides/l2/s-48.jpg", "slides/l2/s-49.jpg", "slides/l2/s-50.jpg", "slides/l2/s-51.jpg", "slides/l2/s-52.jpg", "slides/l2/s-53.jpg", "slides/l2/s-54.jpg", "slides/l2/s-55.jpg", "slides/l3/s-01.jpg", "slides/l3/s-02.jpg", "slides/l3/s-03.jpg", "slides/l3/s-04.jpg", "slides/l3/s-05.jpg", "slides/l3/s-06.jpg", "slides/l3/s-07.jpg", "slides/l3/s-08.jpg", "slides/l3/s-09.jpg", "slides/l3/s-10.jpg", "slides/l3/s-11.jpg", "slides/l3/s-12.jpg", "slides/l3/s-13.jpg", "slides/l3/s-14.jpg", "slides/l3/s-15.jpg", "slides/l3/s-16.jpg", "slides/l3/s-17.jpg", "slides/l3/s-18.jpg", "slides/l3/s-19.jpg", "slides/l3/s-20.jpg", "slides/l3/s-21.jpg", "slides/l3/s-22.jpg", "slides/l3/s-23.jpg", "slides/l3/s-24.jpg", "slides/l3/s-25.jpg", "slides/l3/s-26.jpg", "slides/l3/s-27.jpg", "slides/l3/s-28.jpg", "slides/l3/s-29.jpg", "slides/l3/s-30.jpg", "slides/l3/s-31.jpg", "slides/l3/s-32.jpg", "slides/l3/s-33.jpg", "slides/l3/s-34.jpg", "slides/l3/s-35.jpg", "slides/l3/s-36.jpg", "slides/l3/s-37.jpg", "slides/l3/s-38.jpg", "slides/l3/s-39.jpg", "slides/l3/s-40.jpg", "slides/l3/s-41.jpg", "slides/l3/s-42.jpg", "slides/l3/s-43.jpg", "slides/l3/s-44.jpg", "slides/l3/s-45.jpg", "slides/l3/s-46.jpg", "slides/l3/s-47.jpg", "slides/l3/s-48.jpg", "slides/l3/s-49.jpg", "slides/l3/s-50.jpg", "slides/l3/s-51.jpg", "slides/l3/s-52.jpg", "slides/l3/s-53.jpg", "slides/l3/s-54.jpg", "slides/l3/s-55.jpg", "slides/l3/s-56.jpg", "slides/l3/s-57.jpg", "slides/l4/s-01.jpg", "slides/l4/s-02.jpg", "slides/l4/s-03.jpg", "slides/l4/s-04.jpg", "slides/l4/s-05.jpg", "slides/l4/s-06.jpg", "slides/l4/s-07.jpg", "slides/l4/s-08.jpg", "slides/l4/s-09.jpg", "slides/l4/s-10.jpg", "slides/l4/s-11.jpg", "slides/l4/s-12.jpg", "slides/l4/s-13.jpg", "slides/l4/s-14.jpg", "slides/l4/s-15.jpg", "slides/l4/s-16.jpg", "slides/l4/s-17.jpg", "slides/l4/s-18.jpg", "slides/l4/s-19.jpg", "slides/l4/s-20.jpg", "slides/l4/s-21.jpg", "slides/l4/s-22.jpg", "slides/l4/s-23.jpg", "slides/l4/s-24.jpg", "slides/l4/s-25.jpg", "slides/l4/s-26.jpg", "slides/l4/s-27.jpg", "slides/l4/s-28.jpg", "slides/l4/s-29.jpg", "slides/l4/s-30.jpg", "slides/l4/s-31.jpg", "slides/l4/s-32.jpg", "slides/l4/s-33.jpg", "slides/l4/s-34.jpg", "slides/l4/s-35.jpg", "slides/l4/s-36.jpg", "slides/l4/s-37.jpg", "slides/l4/s-38.jpg", "slides/l4/s-39.jpg", "slides/l4/s-40.jpg", "slides/l4/s-41.jpg", "slides/l4/s-42.jpg", "slides/l4/s-43.jpg", "slides/l4/s-44.jpg", "slides/l4/s-45.jpg", "slides/l4/s-46.jpg", "slides/l4/s-47.jpg", "slides/l4/s-48.jpg", "slides/l4/s-49.jpg", "slides/l4/s-50.jpg", "slides/l4/s-51.jpg", "slides/l4/s-52.jpg", "slides/l4/s-53.jpg", "slides/l4/s-54.jpg", "slides/l4/s-55.jpg", "slides/l4/s-56.jpg", "slides/l4/s-57.jpg", "slides/l4/s-58.jpg", "slides/l4/s-59.jpg", "slides/l4/s-60.jpg", "slides/l4/s-61.jpg", "slides/l4/s-62.jpg", "slides/l4/s-63.jpg", "slides/l4/s-64.jpg", "slides/l4/s-65.jpg", "slides/l4/s-66.jpg", "slides/l4/s-67.jpg", "slides/l4/s-68.jpg", "slides/l4/s-69.jpg", "slides/l4/s-70.jpg", "slides/l4/s-71.jpg", "slides/l4/s-72.jpg", "slides/l4/s-73.jpg", "slides/l4/s-74.jpg", "slides/l5/s-01.jpg", "slides/l5/s-02.jpg", "slides/l5/s-03.jpg", "slides/l5/s-04.jpg", "slides/l5/s-05.jpg", "slides/l5/s-06.jpg", "slides/l5/s-07.jpg", "slides/l5/s-08.jpg", "slides/l5/s-09.jpg", "slides/l5/s-10.jpg", "slides/l5/s-11.jpg", "slides/l5/s-12.jpg", "slides/l5/s-13.jpg", "slides/l5/s-14.jpg", "slides/l5/s-15.jpg", "slides/l5/s-16.jpg", "slides/l5/s-17.jpg", "slides/l5/s-18.jpg", "slides/l5/s-19.jpg", "slides/l5/s-20.jpg", "slides/l5/s-21.jpg", "slides/l5/s-22.jpg", "slides/l5/s-23.jpg", "slides/l5/s-24.jpg", "slides/l5/s-25.jpg", "slides/l5/s-26.jpg", "slides/l5/s-27.jpg", "slides/l5/s-28.jpg", "slides/l5/s-29.jpg", "slides/l5/s-30.jpg", "slides/l5/s-31.jpg", "slides/l5/s-32.jpg", "slides/l5/s-33.jpg", "slides/l5/s-34.jpg", "slides/l5/s-35.jpg", "slides/l5/s-36.jpg", "slides/l5/s-37.jpg", "slides/l5/s-38.jpg", "slides/l5/s-39.jpg", "slides/l5/s-40.jpg", "slides/l5/s-41.jpg", "slides/l5/s-42.jpg", "slides/l5/s-43.jpg", "slides/l5/s-44.jpg", "slides/l5/s-45.jpg", "slides/l5/s-46.jpg", "slides/l5/s-47.jpg", "slides/l5/s-48.jpg", "slides/l5/s-49.jpg", "slides/l5/s-50.jpg", "slides/l5/s-51.jpg", "slides/l5/s-52.jpg", "slides/l5/s-53.jpg", "slides/l5/s-54.jpg", "slides/l5/s-55.jpg", "slides/l5/s-56.jpg", "slides/l5/s-57.jpg", "slides/l5/s-58.jpg", "slides/s-01.jpg", "slides/s-02.jpg", "slides/s-03.jpg", "slides/s-04.jpg", "slides/s-05.jpg", "slides/s-06.jpg", "slides/s-07.jpg", "slides/s-08.jpg", "slides/s-09.jpg", "slides/s-10.jpg", "slides/s-11.jpg", "slides/s-12.jpg", "slides/s-13.jpg", "slides/s-14.jpg", "slides/s-15.jpg", "slides/s-16.jpg", "slides/s-17.jpg", "slides/s-18.jpg", "slides/s-19.jpg", "slides/s-20.jpg", "slides/s-21.jpg", "slides/s-22.jpg", "slides/s-23.jpg", "slides/s-24.jpg", "slides/s-25.jpg", "slides/s-26.jpg", "slides/s-27.jpg", "slides/s-28.jpg", "slides/s-29.jpg", "slides/s-30.jpg", "slides/s-31.jpg", "slides/s-32.jpg", "slides/s-33.jpg", "slides/s-34.jpg", "slides/s-35.jpg", "slides/s-36.jpg", "slides/s-37.jpg", "slides/s-38.jpg", "slides/s-39.jpg", "slides/s-40.jpg", "slides/s-41.jpg", "slides/s-42.jpg", "slides/s-43.jpg", "slides/s-44.jpg", "slides/s-45.jpg", "slides/s-46.jpg", "slides/s-47.jpg", "slides/s-48.jpg", "slides/s-49.jpg", "slides/s-50.jpg", "tut1/p-01.jpg", "tut1/p-02.jpg", "tut1/p-03.jpg", "tut1/p-04.jpg", "tut1/p-05.jpg", "tut1/p-06.jpg", "tut1/p-07.jpg", "tut1/p-08.jpg", "tut1/p-09.jpg", "tut1/p-10.jpg", "tut1/p-11.jpg", "tut1/p-12.jpg", "tut1/p-13.jpg", "tut1/p-14.jpg", "tut1/p-15.jpg", "tut1/p-16.jpg", "tut1/p-17.jpg", "tut1/p-18.jpg", "tut1/p-19.jpg", "tut1/p-20.jpg", "tut1/p-21.jpg", "tut1/p-22.jpg", "tut1/p-23.jpg", "tut1/p-24.jpg", "tut1/p-25.jpg", "tut1/p-26.jpg", "tut1/p-27.jpg", "tut1/p-28.jpg", "tut1/p-29.jpg", "tut1/p-30.jpg", "tut1/p-31.jpg", "tut1/p-32.jpg", "tut1/p-33.jpg", "tut1/p-34.jpg", "tut1/p-35.jpg", "tut1/p-36.jpg", "tut1/p-37.jpg", "tut1/p-38.jpg", "tut1/p-39.jpg", "tut1/p-40.jpg", "tut1/p-41.jpg", "tut1/p-42.jpg", "tut1/p-43.jpg", "tut1/p-44.jpg", "tut1/p-45.jpg", "tut1/p-46.jpg", "tut1/p-47.jpg", "tut1/p-48.jpg", "tut1/p-49.jpg", "tut1/p-50.jpg", "tut1/p-51.jpg", "tut1/p-52.jpg", "tut1/p-53.jpg", "tut2s/s-01.jpg", "tut2s/s-02.jpg", "tut2s/s-03.jpg", "tut2s/s-04.jpg", "tut2s/s-05.jpg", "tut2s/s-06.jpg", "tut2s/s-07.jpg", "tut2s/s-08.jpg", "tut3/p-001.jpg", "tut3/p-002.jpg", "tut3/p-003.jpg", "tut3/p-004.jpg", "tut3/p-005.jpg", "tut3/p-006.jpg", "tut3/p-007.jpg", "tut3/p-008.jpg", "tut3/p-009.jpg", "tut3/p-010.jpg", "tut3/p-011.jpg", "tut3/p-012.jpg", "tut3/p-013.jpg", "tut3/p-014.jpg", "tut3/p-015.jpg", "tut3/p-016.jpg", "tut3/p-017.jpg", "tut3/p-018.jpg", "tut3/p-019.jpg", "tut3/p-020.jpg", "tut3/p-021.jpg", "tut3/p-022.jpg", "tut3/p-023.jpg", "tut3/p-024.jpg", "tut3/p-025.jpg", "tut3/p-026.jpg", "tut3/p-027.jpg", "tut3/p-028.jpg", "tut3/p-029.jpg", "tut3/p-030.jpg", "tut3/p-031.jpg", "tut3/p-032.jpg", "tut3/p-033.jpg", "tut3/p-034.jpg", "tut3/p-035.jpg", "tut3/p-036.jpg", "tut3/p-037.jpg", "tut3/p-038.jpg", "tut3/p-039.jpg", "tut3/p-040.jpg", "tut3/p-041.jpg", "tut3/p-042.jpg", "tut3/p-043.jpg", "tut3/p-044.jpg", "tut3/p-045.jpg", "tut3/p-046.jpg", "tut3/p-047.jpg", "tut3/p-048.jpg", "tut3/p-049.jpg", "tut3/p-050.jpg", "tut3/p-051.jpg", "tut3/p-052.jpg", "tut3/p-053.jpg", "tut3/p-054.jpg", "tut3/p-055.jpg", "tut3/p-056.jpg", "tut3/p-057.jpg", "tut3/p-058.jpg", "tut3/p-059.jpg", "tut3/p-060.jpg", "tut3/p-061.jpg", "tut3/p-062.jpg", "tut3/p-063.jpg", "tut3/p-064.jpg", "tut3/p-065.jpg", "tut3/p-066.jpg", "tut3/p-067.jpg", "tut3/p-068.jpg", "tut3/p-069.jpg", "tut3/p-070.jpg", "tut3/p-071.jpg", "tut3/p-072.jpg", "tut3/p-073.jpg", "tut3/p-074.jpg", "tut3/p-075.jpg", "tut3/p-076.jpg", "tut3/p-077.jpg", "tut3/p-078.jpg", "tut3/p-079.jpg", "tut3/p-080.jpg", "tut3/p-081.jpg", "tut3/p-082.jpg", "tut3/p-083.jpg", "tut3/p-084.jpg", "tut3/p-085.jpg", "tut3/p-086.jpg", "tut3/p-087.jpg", "tut3/p-088.jpg", "tut3/p-089.jpg", "tut3/p-090.jpg", "tut3/p-091.jpg", "tut3/p-092.jpg", "tut3/p-093.jpg", "tut3/p-094.jpg", "tut3/p-095.jpg", "tut3/p-096.jpg", "tut3/p-097.jpg", "tut3/p-098.jpg", "tut3/p-099.jpg", "tut3/p-100.jpg", "tut3/p-101.jpg", "tut3/p-102.jpg", "tut3/p-103.jpg", "tut3/p-104.jpg", "tut3/p-105.jpg", "tut4s/s-01.jpg", "tut4s/s-02.jpg", "tut4s/s-03.jpg", "tut4s/s-04.jpg", "tut4s/s-05.jpg", "tut4s/s-06.jpg", "tut4s/s-07.jpg", "tut4s/s-08.jpg", "tut5s/s-01.jpg", "tut5s/s-02.jpg", "tut5s/s-03.jpg", "tut5s/s-04.jpg", "tut5s/s-05.jpg", "tut5s/s-06.jpg", "tut5s/s-07.jpg", "tut5s/s-08.jpg", "slides/l6/g-01.jpg", "slides/l6/g-02.jpg", "slides/l6/g-03.jpg", "slides/l6/g-04.jpg", "slides/l6/g-05.jpg", "slides/l6/g-06.jpg", "slides/l6/g-07.jpg", "slides/l6/g-08.jpg", "slides/l6/g-09.jpg", "slides/l6/g-10.jpg", "slides/l6/g-11.jpg", "slides/l6/g-12.jpg", "slides/l6/g-13.jpg", "slides/l6/g-14.jpg", "slides/l6/g-15.jpg", "slides/l6/g-16.jpg", "slides/l6/g-17.jpg", "slides/l6/g-18.jpg", "slides/l6/g-19.jpg"];
+const SITE_FILES = ["3c54c593-______3.pdf", "c0ce3710-______1.pdf", "pdf/tut2.pdf", "pdf/tut4.pdf", "pdf/tut5.pdf", "slides/l2/s-01.jpg", "slides/l2/s-02.jpg", "slides/l2/s-03.jpg", "slides/l2/s-04.jpg", "slides/l2/s-05.jpg", "slides/l2/s-06.jpg", "slides/l2/s-07.jpg", "slides/l2/s-08.jpg", "slides/l2/s-09.jpg", "slides/l2/s-10.jpg", "slides/l2/s-11.jpg", "slides/l2/s-12.jpg", "slides/l2/s-13.jpg", "slides/l2/s-14.jpg", "slides/l2/s-15.jpg", "slides/l2/s-16.jpg", "slides/l2/s-17.jpg", "slides/l2/s-18.jpg", "slides/l2/s-19.jpg", "slides/l2/s-20.jpg", "slides/l2/s-21.jpg", "slides/l2/s-22.jpg", "slides/l2/s-23.jpg", "slides/l2/s-24.jpg", "slides/l2/s-25.jpg", "slides/l2/s-26.jpg", "slides/l2/s-27.jpg", "slides/l2/s-28.jpg", "slides/l2/s-29.jpg", "slides/l2/s-30.jpg", "slides/l2/s-31.jpg", "slides/l2/s-32.jpg", "slides/l2/s-33.jpg", "slides/l2/s-34.jpg", "slides/l2/s-35.jpg", "slides/l2/s-36.jpg", "slides/l2/s-37.jpg", "slides/l2/s-38.jpg", "slides/l2/s-39.jpg", "slides/l2/s-40.jpg", "slides/l2/s-41.jpg", "slides/l2/s-42.jpg", "slides/l2/s-43.jpg", "slides/l2/s-44.jpg", "slides/l2/s-45.jpg", "slides/l2/s-46.jpg", "slides/l2/s-47.jpg", "slides/l2/s-48.jpg", "slides/l2/s-49.jpg", "slides/l2/s-50.jpg", "slides/l2/s-51.jpg", "slides/l2/s-52.jpg", "slides/l2/s-53.jpg", "slides/l2/s-54.jpg", "slides/l2/s-55.jpg", "slides/l3/s-01.jpg", "slides/l3/s-02.jpg", "slides/l3/s-03.jpg", "slides/l3/s-04.jpg", "slides/l3/s-05.jpg", "slides/l3/s-06.jpg", "slides/l3/s-07.jpg", "slides/l3/s-08.jpg", "slides/l3/s-09.jpg", "slides/l3/s-10.jpg", "slides/l3/s-11.jpg", "slides/l3/s-12.jpg", "slides/l3/s-13.jpg", "slides/l3/s-14.jpg", "slides/l3/s-15.jpg", "slides/l3/s-16.jpg", "slides/l3/s-17.jpg", "slides/l3/s-18.jpg", "slides/l3/s-19.jpg", "slides/l3/s-20.jpg", "slides/l3/s-21.jpg", "slides/l3/s-22.jpg", "slides/l3/s-23.jpg", "slides/l3/s-24.jpg", "slides/l3/s-25.jpg", "slides/l3/s-26.jpg", "slides/l3/s-27.jpg", "slides/l3/s-28.jpg", "slides/l3/s-29.jpg", "slides/l3/s-30.jpg", "slides/l3/s-31.jpg", "slides/l3/s-32.jpg", "slides/l3/s-33.jpg", "slides/l3/s-34.jpg", "slides/l3/s-35.jpg", "slides/l3/s-36.jpg", "slides/l3/s-37.jpg", "slides/l3/s-38.jpg", "slides/l3/s-39.jpg", "slides/l3/s-40.jpg", "slides/l3/s-41.jpg", "slides/l3/s-42.jpg", "slides/l3/s-43.jpg", "slides/l3/s-44.jpg", "slides/l3/s-45.jpg", "slides/l3/s-46.jpg", "slides/l3/s-47.jpg", "slides/l3/s-48.jpg", "slides/l3/s-49.jpg", "slides/l3/s-50.jpg", "slides/l3/s-51.jpg", "slides/l3/s-52.jpg", "slides/l3/s-53.jpg", "slides/l3/s-54.jpg", "slides/l3/s-55.jpg", "slides/l3/s-56.jpg", "slides/l3/s-57.jpg", "slides/l4/s-01.jpg", "slides/l4/s-02.jpg", "slides/l4/s-03.jpg", "slides/l4/s-04.jpg", "slides/l4/s-05.jpg", "slides/l4/s-06.jpg", "slides/l4/s-07.jpg", "slides/l4/s-08.jpg", "slides/l4/s-09.jpg", "slides/l4/s-10.jpg", "slides/l4/s-11.jpg", "slides/l4/s-12.jpg", "slides/l4/s-13.jpg", "slides/l4/s-14.jpg", "slides/l4/s-15.jpg", "slides/l4/s-16.jpg", "slides/l4/s-17.jpg", "slides/l4/s-18.jpg", "slides/l4/s-19.jpg", "slides/l4/s-20.jpg", "slides/l4/s-21.jpg", "slides/l4/s-22.jpg", "slides/l4/s-23.jpg", "slides/l4/s-24.jpg", "slides/l4/s-25.jpg", "slides/l4/s-26.jpg", "slides/l4/s-27.jpg", "slides/l4/s-28.jpg", "slides/l4/s-29.jpg", "slides/l4/s-30.jpg", "slides/l4/s-31.jpg", "slides/l4/s-32.jpg", "slides/l4/s-33.jpg", "slides/l4/s-34.jpg", "slides/l4/s-35.jpg", "slides/l4/s-36.jpg", "slides/l4/s-37.jpg", "slides/l4/s-38.jpg", "slides/l4/s-39.jpg", "slides/l4/s-40.jpg", "slides/l4/s-41.jpg", "slides/l4/s-42.jpg", "slides/l4/s-43.jpg", "slides/l4/s-44.jpg", "slides/l4/s-45.jpg", "slides/l4/s-46.jpg", "slides/l4/s-47.jpg", "slides/l4/s-48.jpg", "slides/l4/s-49.jpg", "slides/l4/s-50.jpg", "slides/l4/s-51.jpg", "slides/l4/s-52.jpg", "slides/l4/s-53.jpg", "slides/l4/s-54.jpg", "slides/l4/s-55.jpg", "slides/l4/s-56.jpg", "slides/l4/s-57.jpg", "slides/l4/s-58.jpg", "slides/l4/s-59.jpg", "slides/l4/s-60.jpg", "slides/l4/s-61.jpg", "slides/l4/s-62.jpg", "slides/l4/s-63.jpg", "slides/l4/s-64.jpg", "slides/l4/s-65.jpg", "slides/l4/s-66.jpg", "slides/l4/s-67.jpg", "slides/l4/s-68.jpg", "slides/l4/s-69.jpg", "slides/l4/s-70.jpg", "slides/l4/s-71.jpg", "slides/l4/s-72.jpg", "slides/l4/s-73.jpg", "slides/l4/s-74.jpg", "slides/l5/s-01.jpg", "slides/l5/s-02.jpg", "slides/l5/s-03.jpg", "slides/l5/s-04.jpg", "slides/l5/s-05.jpg", "slides/l5/s-06.jpg", "slides/l5/s-07.jpg", "slides/l5/s-08.jpg", "slides/l5/s-09.jpg", "slides/l5/s-10.jpg", "slides/l5/s-11.jpg", "slides/l5/s-12.jpg", "slides/l5/s-13.jpg", "slides/l5/s-14.jpg", "slides/l5/s-15.jpg", "slides/l5/s-16.jpg", "slides/l5/s-17.jpg", "slides/l5/s-18.jpg", "slides/l5/s-19.jpg", "slides/l5/s-20.jpg", "slides/l5/s-21.jpg", "slides/l5/s-22.jpg", "slides/l5/s-23.jpg", "slides/l5/s-24.jpg", "slides/l5/s-25.jpg", "slides/l5/s-26.jpg", "slides/l5/s-27.jpg", "slides/l5/s-28.jpg", "slides/l5/s-29.jpg", "slides/l5/s-30.jpg", "slides/l5/s-31.jpg", "slides/l5/s-32.jpg", "slides/l5/s-33.jpg", "slides/l5/s-34.jpg", "slides/l5/s-35.jpg", "slides/l5/s-36.jpg", "slides/l5/s-37.jpg", "slides/l5/s-38.jpg", "slides/l5/s-39.jpg", "slides/l5/s-40.jpg", "slides/l5/s-41.jpg", "slides/l5/s-42.jpg", "slides/l5/s-43.jpg", "slides/l5/s-44.jpg", "slides/l5/s-45.jpg", "slides/l5/s-46.jpg", "slides/l5/s-47.jpg", "slides/l5/s-48.jpg", "slides/l5/s-49.jpg", "slides/l5/s-50.jpg", "slides/l5/s-51.jpg", "slides/l5/s-52.jpg", "slides/l5/s-53.jpg", "slides/l5/s-54.jpg", "slides/l5/s-55.jpg", "slides/l5/s-56.jpg", "slides/l5/s-57.jpg", "slides/l5/s-58.jpg", "slides/s-01.jpg", "slides/s-02.jpg", "slides/s-03.jpg", "slides/s-04.jpg", "slides/s-05.jpg", "slides/s-06.jpg", "slides/s-07.jpg", "slides/s-08.jpg", "slides/s-09.jpg", "slides/s-10.jpg", "slides/s-11.jpg", "slides/s-12.jpg", "slides/s-13.jpg", "slides/s-14.jpg", "slides/s-15.jpg", "slides/s-16.jpg", "slides/s-17.jpg", "slides/s-18.jpg", "slides/s-19.jpg", "slides/s-20.jpg", "slides/s-21.jpg", "slides/s-22.jpg", "slides/s-23.jpg", "slides/s-24.jpg", "slides/s-25.jpg", "slides/s-26.jpg", "slides/s-27.jpg", "slides/s-28.jpg", "slides/s-29.jpg", "slides/s-30.jpg", "slides/s-31.jpg", "slides/s-32.jpg", "slides/s-33.jpg", "slides/s-34.jpg", "slides/s-35.jpg", "slides/s-36.jpg", "slides/s-37.jpg", "slides/s-38.jpg", "slides/s-39.jpg", "slides/s-40.jpg", "slides/s-41.jpg", "slides/s-42.jpg", "slides/s-43.jpg", "slides/s-44.jpg", "slides/s-45.jpg", "slides/s-46.jpg", "slides/s-47.jpg", "slides/s-48.jpg", "slides/s-49.jpg", "slides/s-50.jpg", "tut1/p-01.jpg", "tut1/p-02.jpg", "tut1/p-03.jpg", "tut1/p-04.jpg", "tut1/p-05.jpg", "tut1/p-06.jpg", "tut1/p-07.jpg", "tut1/p-08.jpg", "tut1/p-09.jpg", "tut1/p-10.jpg", "tut1/p-11.jpg", "tut1/p-12.jpg", "tut1/p-13.jpg", "tut1/p-14.jpg", "tut1/p-15.jpg", "tut1/p-16.jpg", "tut1/p-17.jpg", "tut1/p-18.jpg", "tut1/p-19.jpg", "tut1/p-20.jpg", "tut1/p-21.jpg", "tut1/p-22.jpg", "tut1/p-23.jpg", "tut1/p-24.jpg", "tut1/p-25.jpg", "tut1/p-26.jpg", "tut1/p-27.jpg", "tut1/p-28.jpg", "tut1/p-29.jpg", "tut1/p-30.jpg", "tut1/p-31.jpg", "tut1/p-32.jpg", "tut1/p-33.jpg", "tut1/p-34.jpg", "tut1/p-35.jpg", "tut1/p-36.jpg", "tut1/p-37.jpg", "tut1/p-38.jpg", "tut1/p-39.jpg", "tut1/p-40.jpg", "tut1/p-41.jpg", "tut1/p-42.jpg", "tut1/p-43.jpg", "tut1/p-44.jpg", "tut1/p-45.jpg", "tut1/p-46.jpg", "tut1/p-47.jpg", "tut1/p-48.jpg", "tut1/p-49.jpg", "tut1/p-50.jpg", "tut1/p-51.jpg", "tut1/p-52.jpg", "tut1/p-53.jpg", "tut2s/s-01.jpg", "tut2s/s-02.jpg", "tut2s/s-03.jpg", "tut2s/s-04.jpg", "tut2s/s-05.jpg", "tut2s/s-06.jpg", "tut2s/s-07.jpg", "tut2s/s-08.jpg", "tut3/p-001.jpg", "tut3/p-002.jpg", "tut3/p-003.jpg", "tut3/p-004.jpg", "tut3/p-005.jpg", "tut3/p-006.jpg", "tut3/p-007.jpg", "tut3/p-008.jpg", "tut3/p-009.jpg", "tut3/p-010.jpg", "tut3/p-011.jpg", "tut3/p-012.jpg", "tut3/p-013.jpg", "tut3/p-014.jpg", "tut3/p-015.jpg", "tut3/p-016.jpg", "tut3/p-017.jpg", "tut3/p-018.jpg", "tut3/p-019.jpg", "tut3/p-020.jpg", "tut3/p-021.jpg", "tut3/p-022.jpg", "tut3/p-023.jpg", "tut3/p-024.jpg", "tut3/p-025.jpg", "tut3/p-026.jpg", "tut3/p-027.jpg", "tut3/p-028.jpg", "tut3/p-029.jpg", "tut3/p-030.jpg", "tut3/p-031.jpg", "tut3/p-032.jpg", "tut3/p-033.jpg", "tut3/p-034.jpg", "tut3/p-035.jpg", "tut3/p-036.jpg", "tut3/p-037.jpg", "tut3/p-038.jpg", "tut3/p-039.jpg", "tut3/p-040.jpg", "tut3/p-041.jpg", "tut3/p-042.jpg", "tut3/p-043.jpg", "tut3/p-044.jpg", "tut3/p-045.jpg", "tut3/p-046.jpg", "tut3/p-047.jpg", "tut3/p-048.jpg", "tut3/p-049.jpg", "tut3/p-050.jpg", "tut3/p-051.jpg", "tut3/p-052.jpg", "tut3/p-053.jpg", "tut3/p-054.jpg", "tut3/p-055.jpg", "tut3/p-056.jpg", "tut3/p-057.jpg", "tut3/p-058.jpg", "tut3/p-059.jpg", "tut3/p-060.jpg", "tut3/p-061.jpg", "tut3/p-062.jpg", "tut3/p-063.jpg", "tut3/p-064.jpg", "tut3/p-065.jpg", "tut3/p-066.jpg", "tut3/p-067.jpg", "tut3/p-068.jpg", "tut3/p-069.jpg", "tut3/p-070.jpg", "tut3/p-071.jpg", "tut3/p-072.jpg", "tut3/p-073.jpg", "tut3/p-074.jpg", "tut3/p-075.jpg", "tut3/p-076.jpg", "tut3/p-077.jpg", "tut3/p-078.jpg", "tut3/p-079.jpg", "tut3/p-080.jpg", "tut3/p-081.jpg", "tut3/p-082.jpg", "tut3/p-083.jpg", "tut3/p-084.jpg", "tut3/p-085.jpg", "tut3/p-086.jpg", "tut3/p-087.jpg", "tut3/p-088.jpg", "tut3/p-089.jpg", "tut3/p-090.jpg", "tut3/p-091.jpg", "tut3/p-092.jpg", "tut3/p-093.jpg", "tut3/p-094.jpg", "tut3/p-095.jpg", "tut3/p-096.jpg", "tut3/p-097.jpg", "tut3/p-098.jpg", "tut3/p-099.jpg", "tut3/p-100.jpg", "tut3/p-101.jpg", "tut3/p-102.jpg", "tut3/p-103.jpg", "tut3/p-104.jpg", "tut3/p-105.jpg", "tut4s/s-01.jpg", "tut4s/s-02.jpg", "tut4s/s-03.jpg", "tut4s/s-04.jpg", "tut4s/s-05.jpg", "tut4s/s-06.jpg", "tut4s/s-07.jpg", "tut4s/s-08.jpg", "tut5s/s-01.jpg", "tut5s/s-02.jpg", "tut5s/s-03.jpg", "tut5s/s-04.jpg", "tut5s/s-05.jpg", "tut5s/s-06.jpg", "tut5s/s-07.jpg", "tut5s/s-08.jpg", "slides/l6/g-01.jpg", "slides/l6/g-02.jpg", "slides/l6/g-03.jpg", "slides/l6/g-04.jpg", "slides/l6/g-05.jpg", "slides/l6/g-06.jpg", "slides/l6/g-07.jpg", "slides/l6/g-08.jpg", "slides/l6/g-09.jpg", "slides/l6/g-10.jpg", "slides/l6/g-11.jpg", "slides/l6/g-12.jpg", "slides/l6/g-13.jpg", "slides/l6/g-14.jpg", "slides/l6/g-15.jpg", "slides/l6/g-16.jpg", "slides/l6/g-17.jpg", "slides/l6/g-18.jpg", "slides/l6/g-19.jpg", "slides/l7/g-01.jpg", "slides/l7/g-02.jpg", "slides/l7/g-03.jpg", "slides/l7/g-04.jpg", "slides/l7/g-05.jpg", "slides/l7/g-06.jpg", "slides/l7/g-07.jpg", "slides/l7/g-08.jpg", "slides/l7/g-09.jpg", "slides/l7/g-10.jpg", "slides/l7/g-11.jpg", "slides/l7/g-12.jpg", "slides/l7/g-13.jpg", "slides/l7/g-14.jpg", "slides/l7/g-15.jpg"];
 function ExportSite() {
   const [st, setSt] = useState('');
   const [busy, setBusy] = useState(false);

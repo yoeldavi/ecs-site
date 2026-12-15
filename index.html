@@ -4825,7 +4825,7 @@ const L6_SLIDES_A = [
     'הביטים האלה נכנסים לזיכרון ומוכנים לרוץ על ה-CPU.',
     'בהרצאה 7 נראה איך המעבד עצמו מבצע אותם.'],
     v: 'שקף מעבר עם הכיתוב "Now we can execute programs on Hardware!".' },
-  { n: 55, en: 'Lecture Summary', he: 'סיכום ההרצאה (כותרת)', s: [
+  { n: 55, en: 'Lecture Summary', he: 'סיכום ההרצאה (כותרת)', terms: [], s: [
     'שקף כותרת לסיכום.',
     'עוברים על כל מה שלמדנו.',
     'השקף הבא מפרט.'],
@@ -5964,6 +5964,7 @@ const LECTURE_7 = {
 
 
 const CONTENT = { 1: LECTURE_1, 2: LECTURE_2, 3: LECTURE_3, 4: LECTURE_4, 5: LECTURE_5, 6: LECTURE_6, 7: LECTURE_7 };
+Object.values(CONTENT).forEach(L => { (L.slides || []).forEach(s => { if (!Array.isArray(s.terms)) s.terms = []; if (!Array.isArray(s.s)) s.s = []; if (typeof s.v !== 'string') s.v = s.v || ''; }); (L.concepts || []).forEach(c => { if (!Array.isArray(c.sections)) c.sections = []; if (!Array.isArray(c.slides)) c.slides = []; }); });
 const LAB_META = {
   transistor: { he: 'מעבדת הטרנזיסטור', en: 'Transistor Lab', desc: 'הדליקו את ה-Gate, ראו אלקטרונים זורמים, וחברו שני טרנזיסטורים לשער AND או OR.', slides: [19, 20] },
   vn: { he: 'המחשב הזעיר', en: 'Von Neumann Machine', desc: 'מעבד של 8 ביט עם 16 תאי זיכרון. הריצו Fetch → Decode → Execute → Store צעד אחר צעד, ושנו ביטים כדי לשנות את התוכנית.', slides: [26, 27, 28, 45] },
@@ -9949,7 +9950,24 @@ function Tutor({ open, setOpen, context, seed, clearSeed, content }) {
   </section>`;
 }
 
-ReactDOM.createRoot(document.getElementById('root')).render(html`<${App} />`);
+class SafeBoundary extends React.Component {
+  constructor(p) { super(p); this.state = { err: null }; }
+  static getDerivedStateFromError(err) { return { err }; }
+  componentDidCatch(err) { try { console.error(err); } catch (e) {} }
+  render() {
+    if (!this.state.err) return this.props.children;
+    return html`<div dir="rtl" style=${{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 24 }}><div style=${{ maxWidth: 520, textAlign: 'center' }}>
+      <h2 style=${{ fontSize: '1.4rem', fontWeight: 700, marginBottom: 8 }}>משהו השתבש בתצוגה</h2>
+      <p style=${{ marginBottom: 16 }}>אפשר לחזור לשקף הקודם או לרענן. אם זה חוזר, ספרו באיזה שקף זה קרה.</p>
+      <div style=${{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
+        <button className="btn primary" onClick=${() => this.setState({ err: null })}>נסו שוב</button>
+        <button className="btn" onClick=${() => location.reload()}>רענון הדף</button>
+      </div>
+      <p className="mono" dir="ltr" style=${{ marginTop: 14, fontSize: 12, opacity: .6 }}>${String(this.state.err && this.state.err.message || this.state.err).slice(0, 200)}</p>
+    </div></div>`;
+  }
+}
+ReactDOM.createRoot(document.getElementById('root')).render(html`<${SafeBoundary}><${App} /><//>`);
 </script>
 
 </body></html>

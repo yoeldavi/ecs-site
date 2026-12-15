@@ -9753,7 +9753,8 @@ function makeGeminiSampler(g, onModel) {
       try { const r = await gemGenerate(g.key, m, contents, opts); if (m !== g.model && onModel) onModel(m); return r; }
       catch (e) {
         last = e;
-        const retry = e.code === 'no_model' || ((e.code === 'rate_limited' || e.code === 'timeout') && !e.text) || (e.code === 'unknown' && !e.text && e.detail !== 'safety');
+        const retry = e.code === 'no_model' || e.code === 'rate_limited' || e.code === 'timeout' || (e.code === 'unknown' && e.detail !== 'safety');
+        if (retry && e.text && opts.onText) opts.onText({ text: '', delta: '' });
         if (!retry) throw e;
       }
     }
@@ -9896,7 +9897,8 @@ function Tutor({ open, setOpen, context, seed, clearSeed, content }) {
         setStatus('offline');
         setMsgs([...history, { role: 'assistant', text: 'אין לי כרגע הרשאה להשתמש ב-Claude מתוך העמוד, אז עברתי למצב לא מקוון.\n\n' + localAnswer(t, content, context) }]);
       } else if (gem && GEM_ERR[code]) {
-        setMsgs([...history, { role: 'assistant', text: GEM_ERR[code] }]);
+        const det = (code === 'unknown' || code === 'timeout') && e.detail ? '\n\n(פרט טכני: ' + String(e.detail).slice(0, 200) + ')' : '';
+        setMsgs([...history, { role: 'assistant', text: (e.text ? e.text + '\n\n---\n' : '') + GEM_ERR[code] + det }]);
       } else if (code === 'rate_limited') {
         setMsgs([...history, { role: 'assistant', text: (e.text ? e.text + '\n\n' : '') + 'הגעתם למגבלת השימוש לרגע. נסו לשאול שוב בעוד כמה דקות.' }]);
       } else {

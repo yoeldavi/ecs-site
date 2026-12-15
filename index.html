@@ -9653,93 +9653,109 @@ function localAnswer(q, content, context) {
    Gemini connection for the private tutor (works on GitHub Pages)
    ====================================================================== */
 const GEM_BASE = 'https://generativelanguage.googleapis.com/v1beta';
-const GEM_FALLBACK = ['gemini-flash-lite-latest', 'gemini-flash-latest', 'gemini-2.5-flash', 'gemini-2.5-flash-lite'];
+const GEM_FALLBACK = ['gemini-flash-lite-latest', 'gemini-3.5-flash-lite', 'gemini-flash-latest', 'gemini-3.6-flash', 'gemini-2.5-flash-lite', 'gemini-2.5-flash'];
 const GEM_ERR = {
   rate_limited: 'הגעתם למכסה החינמית של Gemini לעכשיו (לדקה או ליום). נסו שוב בעוד כמה דקות.',
-  bad_key: 'המפתח לא התקבל אצל Google. בדקו שהעתקתם אותו במלואו, או צרו מפתח חדש וחברו מחדש (כפתור "Gemini" בראש המורה).',
+  bad_key: 'המפתח לא התקבל אצל Google. בדקו שהעתקתם אותו במלואו (בכפתור "Copy key" בפרטי המפתח), או צרו מפתח חדש.',
   region: 'Google לא מאפשרת את Gemini API מהמיקום הנוכחי.',
   no_model: 'לא נמצא דגם Gemini זמין למפתח הזה. נסו ליצור מפתח חדש ב-AI Studio.',
   prompt_too_large: 'הטקסט ארוך מדי לבקשה אחת. קצרו ונסו שוב.',
   network: 'הדפדפן לא הצליח להגיע לשרת של Google. אם יש סינון אינטרנט (כמו NetFree או רשת של מוסד), חוסם פרסומות או VPN, ייתכן שהוא חוסם את generativelanguage.googleapis.com. נסו ברשת אחרת.',
-  timeout: 'Gemini לא ענה בזמן. נסו שוב בעוד רגע.',
-  safety: 'Gemini סירב לענות על השאלה הזו. נסו לנסח אחרת.',
+  timeout: 'Gemini לא ענה בזמן. ייתכן שהשרת עמוס או שהחיבור איטי. נסו שוב בעוד רגע.',
   unknown: 'Gemini לא החזיר תשובה. נסו שוב בעוד רגע.'
 };
 const gemLoad = () => { try { const v = JSON.parse(localStorage.getItem('ecs.gemini') || 'null'); return v && v.key ? v : null; } catch (e) { return null; } };
 const gemSave = (v) => { try { if (v) localStorage.setItem('ecs.gemini', JSON.stringify(v)); else localStorage.removeItem('ecs.gemini'); } catch (e) {} };
-const gemErr = (code, text) => { const e = new Error(code); e.code = code; if (text) e.text = text; return e; };
-async function gemFetch(url, init, timeout, signal) {
+const gemErr = (code, text, detail) => { const e = new Error(code); e.code = code; if (text) e.text = text; if (detail) e.detail = detail; return e; };
+function gemFetch(url, init, ms, signal) {
   const ctl = new AbortController(); let to = false;
-  const t = setTimeout(() => { to = true; ctl.abort(); }, timeout);
+  const t = setTimeout(() => { to = true; ctl.abort(); }, ms);
   const onAbort = () => ctl.abort();
-  if (signal) signal.addEventListener('abort', onAbort);
-  try { return await fetch(url, { ...init, signal: ctl.signal }); }
-  catch (e) { if (to) throw gemErr('timeout'); if (signal && signal.aborted) throw gemErr('cancelled'); throw gemErr('network'); }
-  finally { clearTimeout(t); }
+  if (signal) { if (signal.aborted) ctl.abort(); else signal.addEventListener('abort', onAbort, { once: true }); }
+  return fetch(url, { ...init, signal: ctl.signal })
+    .catch(e => { throw to ? gemErr('timeout', '', 'no response after ' + Math.round(ms / 1000) + 's') : (e && e.name === 'AbortError' ? gemErr('cancelled') : gemErr('network', '', String(e && e.message || e))); })
+    .finally(() => { clearTimeout(t); if (signal) signal.removeEventListener('abort', onAbort); });
 }
-async function gemHttpErr(res) {
-  let body = ''; try { body = await res.text(); } catch (e) {}
-  if (res.status === 429) return gemErr('rate_limited');
-  if (res.status === 404) return gemErr('no_model');
-  if (res.status === 413) return gemErr('prompt_too_large');
-  if (/API_KEY_INVALID|API key not valid/i.test(body)) return gemErr('bad_key');
-  if (/location|region/i.test(body) && /not supported|unavailable/i.test(body)) return gemErr('region');
-  if (res.status === 401 || res.status === 403) return gemErr('bad_key');
-  return gemErr('unknown', '', body.slice(0, 200));
+async function gemHttpErr(res, text) {
+  let b = ''; try { b = await res.text(); } catch (e) {}
+  const l = b.toLowerCase();
+  if (res.status === 429 || l.includes('resource_exhausted') || l.includes('quota')) return gemErr('rate_limited', text, b);
+  if (l.includes('api_key_invalid') || l.includes('api key not valid') || l.includes('api key expired') || res.status === 401 || (res.status === 403 && l.includes('key'))) return gemErr('bad_key', text, b);
+  if (l.includes('location is not supported') || l.includes('user location')) return gemErr('region', text, b);
+  if (res.status === 404) return gemErr('no_model', text, b);
+  if (l.includes('token') && l.includes('exceed')) return gemErr('prompt_too_large', text, b);
+  return gemErr('unknown', text, b);
 }
 async function gemListModels(key) {
-  const res = await gemFetch(GEM_BASE + '/models?pageSize=200', { headers: { 'x-goog-api-key': key } }, 15000);
-  if (!res.ok) throw await gemHttpErr(res);
-  const j = await res.json();
-  const names = (j.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => String(m.name || '').replace(/^models\//, ''));
-  const ver = (m) => { const p = /gemini-(\d+(?:\.\d+)?)/.exec(m); return p ? parseFloat(p[1]) : 0; };
-  const lite = names.filter(m => /^gemini-\d+(\.\d+)?-flash-lite$/.test(m)).sort((a, b) => ver(b) - ver(a));
-  const flash = names.filter(m => /^gemini-\d+(\.\d+)?-flash$/.test(m)).sort((a, b) => ver(b) - ver(a));
-  const latest = names.filter(m => m === 'gemini-flash-latest');
-  const list = [...flash, ...latest, ...lite];
-  return list.length ? list.slice(0, 5) : GEM_FALLBACK;
+  try {
+    const res = await gemFetch(GEM_BASE + '/models?pageSize=200', { headers: { 'x-goog-api-key': key } }, 15000);
+    if (!res.ok) throw await gemHttpErr(res);
+    const names = ((await res.json()).models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => String(m.name || '').replace(/^models\//, ''));
+    const ver = (m) => { const p = /gemini-(\d+(?:\.\d+)?)/.exec(m); return p ? parseFloat(p[1]) : 0; };
+    const flash = names.filter(m => /^gemini-\d+(\.\d+)?-flash$/.test(m)).sort((a, b) => ver(b) - ver(a));
+    const latest = names.filter(m => m === 'gemini-flash-latest');
+    const list = [...names.filter(m => /^gemini-\d+(\.\d+)?-flash-lite$/.test(m)).sort((a, b) => ver(b) - ver(a)), ...flash, ...latest];
+    return { models: list.length ? list.slice(0, 5) : GEM_FALLBACK, verified: true };
+  } catch (e) {
+    if (e && (e.code === 'bad_key' || e.code === 'region' || e.code === 'cancelled')) throw e;
+    return { models: GEM_FALLBACK, verified: false, why: e };
+  }
 }
 const gemBlob64 = (blob) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = no; r.readAsDataURL(blob); });
-async function gemStream(key, model, system, contents, signal, onText) {
-  const body = { contents, generationConfig: { maxOutputTokens: 1800, temperature: 0.6 } };
-  if (system) body.systemInstruction = { parts: [{ text: system }] };
-  const res = await gemFetch(GEM_BASE + '/models/' + model + ':streamGenerateContent?alt=sse', { method: 'POST', headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }, 30000, signal);
+async function gemGenerate(key, model, contents, { signal, onText, firstMs = 40000, stallMs = 60000 } = {}) {
+  const res = await gemFetch(GEM_BASE + '/models/' + encodeURIComponent(model) + ':streamGenerateContent?alt=sse', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify({ contents, generationConfig: { maxOutputTokens: 8192 } }) }, firstMs, signal);
   if (!res.ok) throw await gemHttpErr(res);
-  const reader = res.body.getReader(), dec = new TextDecoder(); let buf = '', full = '', blocked = false;
+  let out = '', fin = '', buf = '';
+  const reader = res.body && res.body.getReader ? res.body.getReader() : null;
+  const handle = (ln) => {
+    const y = ln.trim(); if (!y.startsWith('data:')) return;
+    const g = y.slice(5).trim(); if (!g || g === '[DONE]') return;
+    let u; try { u = JSON.parse(g); } catch (e) { return; }
+    if (u.error) throw gemErr(u.error.status === 'RESOURCE_EXHAUSTED' ? 'rate_limited' : 'unknown', out, JSON.stringify(u.error));
+    const c = (u.candidates || [])[0];
+    if (c) {
+      const v = (c.content && c.content.parts || []).filter(w => w && typeof w.text === 'string' && !w.thought).map(w => w.text).join('');
+      if (v) { out += v; onText && onText({ text: out, delta: v }); }
+      if (c.finishReason) fin = c.finishReason;
+    }
+  };
   try {
-    for (;;) {
-      const { done, value } = await reader.read(); if (done) break;
-      buf += dec.decode(value, { stream: true });
-      let k; while ((k = buf.indexOf('\n')) >= 0) {
-        const line = buf.slice(0, k).trim(); buf = buf.slice(k + 1);
-        if (!line.startsWith('data:')) continue;
-        try {
-          const j = JSON.parse(line.slice(5).trim());
-          if (j.promptFeedback && j.promptFeedback.blockReason) blocked = true;
-          const parts = j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts || [];
-          const t = parts.map(p => p.text || '').join('');
-          if (t) { full += t; onText && onText({ text: full }); }
-        } catch (e) {}
+    if (reader) {
+      const dec = new TextDecoder();
+      for (;;) {
+        let tm; const { value, done } = await Promise.race([reader.read(), new Promise((_, no) => { tm = setTimeout(() => no(gemErr('timeout', out, 'stream stalled')), out ? stallMs : Math.max(firstMs, 45000)); })]).finally(() => clearTimeout(tm));
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        let k; while ((k = buf.indexOf('\n')) >= 0) { const ln = buf.slice(0, k); buf = buf.slice(k + 1); handle(ln); }
       }
-    }
-  } catch (e) { if (signal && signal.aborted) throw gemErr('cancelled'); if (!full) throw gemErr('network'); }
-  if (!full) throw gemErr(blocked ? 'safety' : 'unknown');
-  return full;
+      if (buf) handle(buf);
+    } else { (await res.text()).split('\n').forEach(handle); }
+  } catch (e) {
+    if (e && e.code) { if (e.code === 'timeout') { try { reader && reader.cancel(); } catch (x) {} } throw e; }
+    throw e && e.name === 'AbortError' ? gemErr('cancelled', out) : gemErr('network', out);
+  }
+  if (!out && fin === 'SAFETY') throw gemErr('unknown', '', 'safety');
+  if (!out) throw gemErr('unknown', '', 'empty response (' + fin + ')');
+  return { text: out, truncated: fin === 'MAX_TOKENS' };
 }
-function makeGeminiSampler(g) {
-  return async (payload, opts) => {
-    const system = payload[0] && payload[0].role === 'user' ? payload[0].content : '';
-    const turns = payload.slice(1);
-    const contents = turns.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] }));
-    if (!contents.length) contents.push({ role: 'user', parts: [{ text: 'שלום' }] });
-    if (opts && opts.images) {
-      try { const data = await gemBlob64(opts.images); const last = contents[contents.length - 1]; last.parts.push({ inline_data: { mime_type: opts.images.type || 'image/jpeg', data } }); } catch (e) {}
+let GEM_LIST = null;
+function makeGeminiSampler(g, onModel) {
+  return async (payload, opts = {}) => {
+    const contents = payload.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: String(m.content || '') }] }));
+    if (opts.images) {
+      try { const data = await gemBlob64(opts.images); contents[contents.length - 1].parts.push({ inline_data: { mime_type: opts.images.type || 'image/jpeg', data } }); } catch (e) {}
     }
-    const order = [g.model, ...(g.models || []).filter(m => m !== g.model)];
-    let last = null;
+    if (!GEM_LIST) GEM_LIST = gemListModels(g.key).catch(() => null);
+    const listed = await GEM_LIST; if (!listed) GEM_LIST = null;
+    const order = [...(listed && listed.verified && listed.models || []), ...GEM_FALLBACK, g.model, ...(g.models || [])].filter((m, i, a) => m && a.indexOf(m) === i);
+    let last;
     for (const m of order) {
-      try { return await gemStream(g.key, m, system, contents, opts && opts.signal, opts && opts.onText); }
-      catch (e) { last = e; if (e.code !== 'no_model') throw e; }
+      try { const r = await gemGenerate(g.key, m, contents, opts); if (m !== g.model && onModel) onModel(m); return r; }
+      catch (e) {
+        last = e;
+        const retry = e.code === 'no_model' || ((e.code === 'rate_limited' || e.code === 'timeout') && !e.text) || (e.code === 'unknown' && !e.text && e.detail !== 'safety');
+        if (!retry) throw e;
+      }
     }
     throw last || gemErr('unknown');
   };
@@ -9752,11 +9768,12 @@ function GeminiModal({ gem, onSave, onClose }) {
     const k = key.trim(); if (!k) { setErr('הדביקו קודם את המפתח.'); return; }
     setBusy(true); setErr('');
     try {
-      const models = await gemListModels(k);
-      const g = { key: k, model: models[0], models };
-      await makeGeminiSampler(g)([{ role: 'user', content: 'ענה במילה אחת.' }, { role: 'user', content: 'אמור: שלום' }], { signal: undefined });
+      GEM_LIST = null;
+      const info = await gemListModels(k);
+      const g = { key: k, model: info.models[0], models: info.models };
+      if (!info.verified) await makeGeminiSampler(g, m => { g.model = m; })([{ role: 'user', content: 'ענה במילה אחת: שלום' }], { firstMs: 20000 });
       gemSave(g); onSave(g);
-    } catch (e) { setErr(GEM_ERR[e && e.code] || GEM_ERR.unknown); }
+    } catch (e) { const c = e && e.code; setErr((GEM_ERR[c] || GEM_ERR.unknown) + ((c === 'unknown' || c === 'network' || c === 'timeout') && e.detail ? ' (פרט טכני: ' + String(e.detail).slice(0, 160) + ')' : '')); }
     setBusy(false);
   };
   const box = { position: 'fixed', inset: 0, zIndex: 200, background: 'rgba(8,12,24,.62)', display: 'grid', placeItems: 'center', padding: '16px' };

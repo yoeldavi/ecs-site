@@ -9614,7 +9614,7 @@ function Placeholder({ meta, askTutor }) {
 /* ======================================================================
    Persistent floating AI tutor (Claude via the artifact "sample" capability)
    ====================================================================== */
-const TUTOR_RULES = `אתה Claude, המורה הפרטי של סטודנט בקורס "מבנה מערכות מחשוב" (אוניברסיטת בן-גוריון, ד״ר ישראל מירסקי). ספר הקורס: The Elements of Computing Systems (Nand2Tetris). שפת ה-Assembly בקורס היא MIPS, ושפת העילית היא C.
+const TUTOR_RULES = `אתה המורה הפרטי של סטודנט בקורס "מבנה מערכות מחשוב" (אוניברסיטת בן-גוריון, ד״ר ישראל מירסקי). ספר הקורס: The Elements of Computing Systems (Nand2Tetris). שפת ה-Assembly בקורס היא MIPS, ושפת העילית היא C.
 כללים:
 - ענה בעברית טבעית וברורה. השאר מונחים טכניים באנגלית כמקובל באקדמיה בישראל (CPU, Register, ALU, Cache, Pipeline, MOSFET, Gate, MUX וכו').
 - הסטודנט עדיין מתחיל: הסבר כל מונח חדש במילים פשוטות, ותן דימוי מחיי היומיום לפני הפרטים הטכניים.
@@ -9649,10 +9649,161 @@ function localAnswer(q, content, context) {
   return `**מצב לא מקוון** – הנה מה שמצאתי בחומר הקורס:\n\n**${best.title}**\n${best.lines.map(l => '- ' + l).join('\n')}`;
 }
 
+/* ======================================================================
+   Gemini connection for the private tutor (works on GitHub Pages)
+   ====================================================================== */
+const GEM_BASE = 'https://generativelanguage.googleapis.com/v1beta';
+const GEM_FALLBACK = ['gemini-flash-lite-latest', 'gemini-flash-latest', 'gemini-2.5-flash', 'gemini-2.5-flash-lite'];
+const GEM_ERR = {
+  rate_limited: 'הגעתם למכסה החינמית של Gemini לעכשיו (לדקה או ליום). נסו שוב בעוד כמה דקות.',
+  bad_key: 'המפתח לא התקבל אצל Google. בדקו שהעתקתם אותו במלואו, או צרו מפתח חדש וחברו מחדש (כפתור "Gemini" בראש המורה).',
+  region: 'Google לא מאפשרת את Gemini API מהמיקום הנוכחי.',
+  no_model: 'לא נמצא דגם Gemini זמין למפתח הזה. נסו ליצור מפתח חדש ב-AI Studio.',
+  prompt_too_large: 'הטקסט ארוך מדי לבקשה אחת. קצרו ונסו שוב.',
+  network: 'הדפדפן לא הצליח להגיע לשרת של Google. אם יש סינון אינטרנט (כמו NetFree או רשת של מוסד), חוסם פרסומות או VPN, ייתכן שהוא חוסם את generativelanguage.googleapis.com. נסו ברשת אחרת.',
+  timeout: 'Gemini לא ענה בזמן. נסו שוב בעוד רגע.',
+  safety: 'Gemini סירב לענות על השאלה הזו. נסו לנסח אחרת.',
+  unknown: 'Gemini לא החזיר תשובה. נסו שוב בעוד רגע.'
+};
+const gemLoad = () => { try { const v = JSON.parse(localStorage.getItem('ecs.gemini') || 'null'); return v && v.key ? v : null; } catch (e) { return null; } };
+const gemSave = (v) => { try { if (v) localStorage.setItem('ecs.gemini', JSON.stringify(v)); else localStorage.removeItem('ecs.gemini'); } catch (e) {} };
+const gemErr = (code, text) => { const e = new Error(code); e.code = code; if (text) e.text = text; return e; };
+async function gemFetch(url, init, timeout, signal) {
+  const ctl = new AbortController(); let to = false;
+  const t = setTimeout(() => { to = true; ctl.abort(); }, timeout);
+  const onAbort = () => ctl.abort();
+  if (signal) signal.addEventListener('abort', onAbort);
+  try { return await fetch(url, { ...init, signal: ctl.signal }); }
+  catch (e) { if (to) throw gemErr('timeout'); if (signal && signal.aborted) throw gemErr('cancelled'); throw gemErr('network'); }
+  finally { clearTimeout(t); }
+}
+async function gemHttpErr(res) {
+  let body = ''; try { body = await res.text(); } catch (e) {}
+  if (res.status === 429) return gemErr('rate_limited');
+  if (res.status === 404) return gemErr('no_model');
+  if (res.status === 413) return gemErr('prompt_too_large');
+  if (/API_KEY_INVALID|API key not valid/i.test(body)) return gemErr('bad_key');
+  if (/location|region/i.test(body) && /not supported|unavailable/i.test(body)) return gemErr('region');
+  if (res.status === 401 || res.status === 403) return gemErr('bad_key');
+  return gemErr('unknown', '', body.slice(0, 200));
+}
+async function gemListModels(key) {
+  const res = await gemFetch(GEM_BASE + '/models?pageSize=200', { headers: { 'x-goog-api-key': key } }, 15000);
+  if (!res.ok) throw await gemHttpErr(res);
+  const j = await res.json();
+  const names = (j.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => String(m.name || '').replace(/^models\//, ''));
+  const ver = (m) => { const p = /gemini-(\d+(?:\.\d+)?)/.exec(m); return p ? parseFloat(p[1]) : 0; };
+  const lite = names.filter(m => /^gemini-\d+(\.\d+)?-flash-lite$/.test(m)).sort((a, b) => ver(b) - ver(a));
+  const flash = names.filter(m => /^gemini-\d+(\.\d+)?-flash$/.test(m)).sort((a, b) => ver(b) - ver(a));
+  const latest = names.filter(m => m === 'gemini-flash-latest');
+  const list = [...flash, ...latest, ...lite];
+  return list.length ? list.slice(0, 5) : GEM_FALLBACK;
+}
+const gemBlob64 = (blob) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = no; r.readAsDataURL(blob); });
+async function gemStream(key, model, system, contents, signal, onText) {
+  const body = { contents, generationConfig: { maxOutputTokens: 1800, temperature: 0.6 } };
+  if (system) body.systemInstruction = { parts: [{ text: system }] };
+  const res = await gemFetch(GEM_BASE + '/models/' + model + ':streamGenerateContent?alt=sse', { method: 'POST', headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }, 30000, signal);
+  if (!res.ok) throw await gemHttpErr(res);
+  const reader = res.body.getReader(), dec = new TextDecoder(); let buf = '', full = '', blocked = false;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read(); if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let k; while ((k = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, k).trim(); buf = buf.slice(k + 1);
+        if (!line.startsWith('data:')) continue;
+        try {
+          const j = JSON.parse(line.slice(5).trim());
+          if (j.promptFeedback && j.promptFeedback.blockReason) blocked = true;
+          const parts = j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts || [];
+          const t = parts.map(p => p.text || '').join('');
+          if (t) { full += t; onText && onText({ text: full }); }
+        } catch (e) {}
+      }
+    }
+  } catch (e) { if (signal && signal.aborted) throw gemErr('cancelled'); if (!full) throw gemErr('network'); }
+  if (!full) throw gemErr(blocked ? 'safety' : 'unknown');
+  return full;
+}
+function makeGeminiSampler(g) {
+  return async (payload, opts) => {
+    const system = payload[0] && payload[0].role === 'user' ? payload[0].content : '';
+    const turns = payload.slice(1);
+    const contents = turns.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] }));
+    if (!contents.length) contents.push({ role: 'user', parts: [{ text: 'שלום' }] });
+    if (opts && opts.images) {
+      try { const data = await gemBlob64(opts.images); const last = contents[contents.length - 1]; last.parts.push({ inline_data: { mime_type: opts.images.type || 'image/jpeg', data } }); } catch (e) {}
+    }
+    const order = [g.model, ...(g.models || []).filter(m => m !== g.model)];
+    let last = null;
+    for (const m of order) {
+      try { return await gemStream(g.key, m, system, contents, opts && opts.signal, opts && opts.onText); }
+      catch (e) { last = e; if (e.code !== 'no_model') throw e; }
+    }
+    throw last || gemErr('unknown');
+  };
+}
+function GeminiModal({ gem, onSave, onClose }) {
+  const [key, setKey] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const connect = async () => {
+    const k = key.trim(); if (!k) { setErr('הדביקו קודם את המפתח.'); return; }
+    setBusy(true); setErr('');
+    try {
+      const models = await gemListModels(k);
+      const g = { key: k, model: models[0], models };
+      await makeGeminiSampler(g)([{ role: 'user', content: 'ענה במילה אחת.' }, { role: 'user', content: 'אמור: שלום' }], { signal: undefined });
+      gemSave(g); onSave(g);
+    } catch (e) { setErr(GEM_ERR[e && e.code] || GEM_ERR.unknown); }
+    setBusy(false);
+  };
+  const box = { position: 'fixed', inset: 0, zIndex: 200, background: 'rgba(8,12,24,.62)', display: 'grid', placeItems: 'center', padding: '16px' };
+  const card = { background: 'var(--surface, #fff)', color: 'var(--ink, inherit)', border: '1px solid var(--line)', borderRadius: 18, padding: '20px', width: 'min(520px,100%)', maxHeight: '90vh', overflow: 'auto', boxShadow: '0 30px 80px -20px rgba(0,0,0,.5)' };
+  const num = { display: 'inline-grid', placeItems: 'center', width: 24, height: 24, borderRadius: 999, background: 'var(--copper)', color: '#fff', fontWeight: 700, fontSize: 13, flex: 'none' };
+  return html`<div style=${box} onClick=${e => { if (e.target === e.currentTarget) onClose(); }} role="dialog" aria-modal="true" aria-label="חיבור Gemini">
+    <div style=${card} dir="rtl">
+      <div className="flex items-center gap-2 mb-2">
+        <span style=${{ ...num, width: 34, height: 34, background: 'linear-gradient(135deg,#4285F4,#9B72CB,#D96570)' }}><${Icon} name="spark" size=${18} /></span>
+        <h3 className="font-semibold flex-1" style=${{ fontSize: '1.15rem', margin: 0 }}>חיבור Gemini למורה הפרטי</h3>
+        <button className="p-1.5 rounded-lg" onClick=${onClose} aria-label="סגירה"><${Icon} name="close" size=${18} /></button>
+      </div>
+      ${gem ? html`<div className="text-center py-3">
+        <div style=${{ display: 'inline-grid', placeItems: 'center', width: 56, height: 56, borderRadius: 18, background: 'var(--good-soft)', color: 'var(--good)' }}><${Icon} name="check" size=${28} /></div>
+        <h3 style=${{ margin: '.5rem 0 .2rem' }}>Gemini מחובר!</h3>
+        <div className="mono text-muted" dir="ltr" style=${{ fontSize: '.85rem' }}>${gem.model}</div>
+        <p className="text-muted mt-2" style=${{ fontSize: '.9rem' }}>המורה הפרטי עונה עכשיו דרך Gemini. המפתח שמור בדפדפן הזה בלבד.</p>
+        <div className="flex gap-2 justify-center mt-3 flex-wrap">
+          <button className="btn primary" onClick=${onClose}>סגירה</button>
+          <button className="btn" onClick=${() => { gemSave(null); onSave(null); }}>ניתוק והסרת המפתח</button>
+        </div></div>` : html`<div>
+        <p className="text-muted mb-3" style=${{ fontSize: '.95rem' }}>חיבור חד-פעמי וחינמי. בלי חיבור המורה עונה רק מתוך חומר הקורס. עם Gemini הוא עונה על כל שאלה ומבין את השקף הנוכחי.</p>
+        <div className="flex gap-2 items-start mb-3"><span style=${num}>1</span><div style=${{ flex: 1 }}>
+          <div className="mb-1">מוציאים מפתח API חינמי ב-Google AI Studio (נדרש חשבון Google):</div>
+          <a className="btn sm primary" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" style=${{ textDecoration: 'none', display: 'inline-flex' }}>פתיחת AI Studio להוצאת מפתח ↗</a>
+          <div className="text-muted mt-1" style=${{ fontSize: '.85rem' }}>שם לוחצים "Create API key", ואז "Copy key".</div></div></div>
+        <div className="flex gap-2 items-start mb-3"><span style=${num}>2</span><div style=${{ flex: 1 }}>
+          <div className="mb-1">מדביקים כאן את המפתח:</div>
+          <input className="inp mono" dir="ltr" type="password" autoComplete="off" spellCheck="false" placeholder="AIza…" value=${key} onInput=${e => setKey(e.target.value)} onKeyDown=${e => { if (e.key === 'Enter') connect(); }} style=${{ width: '100%' }} aria-label="מפתח API של Gemini" /></div></div>
+        <div className="flex gap-2 items-start mb-2"><span style=${num}>3</span><div style=${{ flex: 1 }}>
+          <button className="btn primary" onClick=${connect} disabled=${busy || !key.trim()}>${busy ? 'בודק את המפתח…' : 'חיבור'}</button></div></div>
+        ${err && html`<div role="alert" className="mt-2 p-2 rounded-lg" style=${{ background: 'var(--bad-soft)', color: 'var(--bad)', fontSize: '.9rem' }}>${err}</div>`}
+        <p className="text-muted mt-3" style=${{ fontSize: '.8rem' }}>המפתח נשמר רק בדפדפן שלכם (localStorage) ונשלח אך ורק ל-Google. אל תשתפו אותו ואל תצרפו אותו לקוד באתר.</p>
+      </div>`}
+    </div>
+  </div>`;
+}
+
 function Tutor({ open, setOpen, context, seed, clearSeed, content }) {
-  const [sampler, setSampler] = useState(null);
-  const [status, setStatus] = useState('checking');
-  const [msgs, setMsgs] = useState([{ role: 'assistant', text: 'היי! אני Claude, המורה הפרטי שלך לקורס. אני רואה על איזה שקף, מושג או שאלה את/ה עובד/ת, אז אפשר פשוט לשאול "מה זה?" או "למה?". במה נתחיל?' }]);
+  const [claudeSampler, setSampler] = useState(null);
+  const [claudeStatus, setStatus] = useState('checking');
+  const [gem, setGem] = useState(gemLoad);
+  const [showGem, setShowGem] = useState(false);
+  const gemSampler = useMemo(() => gem ? makeGeminiSampler(gem) : null, [gem]);
+  const sampler = gem ? gemSampler : claudeSampler;
+  const status = gem ? 'live' : claudeStatus;
+  const [msgs, setMsgs] = useState([{ role: 'assistant', text: 'היי! אני המורה הפרטי שלך לקורס. אני רואה על איזה שקף, מושג או שאלה את/ה עובד/ת, אז אפשר פשוט לשאול "מה זה?" או "למה?". במה נתחיל?' }]);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [rec, setRec] = useState(false);
@@ -9675,7 +9826,8 @@ function Tutor({ open, setOpen, context, seed, clearSeed, content }) {
   };
   useEffect(() => () => { try { recRef.current && recRef.current.abort(); } catch (e) {} }, []);
   const ctlRef = useRef(null);
-  const [canImg, setCanImg] = useState(false);
+  const [claudeImg, setCanImg] = useState(false);
+  const canImg = gem ? true : claudeImg;
   const lastImg = useRef(null);
   const listRef = useRef(null);
 
@@ -9726,6 +9878,8 @@ function Tutor({ open, setOpen, context, seed, clearSeed, content }) {
       else if (['not_granted', 'sampling_disabled', 'not_declared', 'capability_disabled', 'capability_removed'].includes(code)) {
         setStatus('offline');
         setMsgs([...history, { role: 'assistant', text: 'אין לי כרגע הרשאה להשתמש ב-Claude מתוך העמוד, אז עברתי למצב לא מקוון.\n\n' + localAnswer(t, content, context) }]);
+      } else if (gem && GEM_ERR[code]) {
+        setMsgs([...history, { role: 'assistant', text: GEM_ERR[code] }]);
       } else if (code === 'rate_limited') {
         setMsgs([...history, { role: 'assistant', text: (e.text ? e.text + '\n\n' : '') + 'הגעתם למגבלת השימוש לרגע. נסו לשאול שוב בעוד כמה דקות.' }]);
       } else {
@@ -9749,8 +9903,9 @@ function Tutor({ open, setOpen, context, seed, clearSeed, content }) {
     <header>
       <div className="flex items-center gap-2.5">
         <span className="spark w-8 h-8 rounded-full grid place-items-center" style=${{ background: 'var(--copper)', color: '#fff' }}><${Icon} name="spark" size=${17} /></span>
-        <div className="flex-1 min-w-0"><div className="font-semibold leading-tight">המורה הפרטי · Claude</div>
+        <div className="flex-1 min-w-0"><div className="font-semibold leading-tight">המורה הפרטי${gem ? ' · Gemini' : claudeStatus === 'live' ? ' · Claude' : ''}</div>
           <div className="ctx truncate">ההקשר: ${context.short}</div></div>
+        <button className=${'btn sm' + (gem ? '' : ' primary')} onClick=${() => setShowGem(true)} title=${gem ? 'Gemini מחובר · ניהול או ניתוק' : 'חיבור חינמי עם מפתח API של Gemini'}>${gem ? 'Gemini ✓' : 'חיבור Gemini'}</button>
         <span className=${'status ' + (status === 'live' ? 'live' : '')}><i></i>${status === 'live' ? 'מחובר' : status === 'checking' ? 'מתחבר…' : 'לא מקוון'}</span>
         <button className="p-1.5 rounded-lg" onClick=${() => setOpen(false)} aria-label="סגירת המורה"><${Icon} name="close" size=${18} /></button>
       </div>
@@ -9771,6 +9926,7 @@ function Tutor({ open, setOpen, context, seed, clearSeed, content }) {
         ? html`<button type="button" className="btn sm" onClick=${() => ctlRef.current && ctlRef.current.abort()} aria-label="עצירה"><${Icon} name="stop" size=${15} /></button>`
         : html`<button type="submit" className="btn sm primary" disabled=${!input.trim()} aria-label="שליחה"><${Icon} name="send" size=${15} /></button>`}
     </form>
+    ${showGem && html`<${GeminiModal} gem=${gem} onSave=${g => { setGem(g); setShowGem(false); }} onClose=${() => setShowGem(false)} />`}
   </section>`;
 }
 

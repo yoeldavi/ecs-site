@@ -495,6 +495,9 @@ h1,h2,h3{font-weight:700;letter-spacing:-.012em}
 .wide-shell{max-width:min(2000px,100%)!important}
 /* focus mode */
 .focus-mode .side-rail{display:none!important}
+.menu-btn{display:inline-grid;place-items:center;width:40px;height:40px;margin-inline-start:-6px;border-radius:10px;border:1px solid transparent;color:inherit;flex:none}
+.menu-btn:hover{border-color:var(--glass-border,var(--line));background:var(--glass-strong,var(--surface))}
+@media(min-width:1024px){.menu-btn[aria-expanded=false]{border-color:var(--glass-border,var(--line));background:var(--glass-strong,var(--surface))}}
 /* slide viewer overlay */
 .slide-full{position:fixed;inset:0;z-index:90;display:flex;flex-direction:column;background:color-mix(in srgb,var(--bg) 94%,#000);padding:10px;padding-top:calc(env(safe-area-inset-top,0px) + 10px);gap:10px}
 .slide-full .sf-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
@@ -6994,6 +6997,12 @@ function App() {
   const bumpTz = (d) => setTz(v => Math.max(1, Math.min(1.7, Math.round((v + d) * 100) / 100)));
   const [focusMode, setFocusMode] = useState(() => store.get('ecs.focus', false));
   useEffect(() => store.set('ecs.focus', focusMode), [focusMode]);
+  // Hamburger: on a wide screen it hides/shows the weeks list in place (the slides and the summary grow into the freed space);
+  // on a narrow screen the list is never shown inline, so it opens the drawer instead.
+  const toggleNav = () => {
+    if (window.matchMedia && window.matchMedia('(min-width: 1024px)').matches) setFocusMode(f => !f);
+    else setDrawer(true);
+  };
   const [isFs, setIsFs] = useState(false);
   useEffect(() => {
     const on = () => setIsFs(!!(document.fullscreenElement || document.webkitFullscreenElement));
@@ -7082,7 +7091,7 @@ function App() {
     <div className="min-h-full flex flex-col">
       <header className="topbar">
         <div className="gutter py-2.5 flex items-center gap-3">
-          <button className=${(focusMode ? '' : 'lg:hidden ') + 'p-2 -ms-2 rounded-lg'} aria-label="פתיחת תפריט ההרצאות" onClick=${() => setDrawer(true)}><${Icon} name="menu" /></button>
+          <button className="menu-btn" aria-label="הצגה או הסתרה של רשימת השבועות" aria-expanded=${!focusMode} title=${focusMode ? 'הצגת רשימת השבועות' : 'הסתרת רשימת השבועות, כדי שהמצגת וההסבר יהיו גדולים יותר'} onClick=${toggleNav}><${Icon} name="menu" /></button>
           <div className="flex items-center gap-3 min-w-0">
             <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true">
               <rect x="7" y="7" width="20" height="20" rx="3" fill="var(--copper)" />
@@ -7096,7 +7105,6 @@ function App() {
           </div>
           <div className="ms-auto flex items-center gap-2">
             <span className="tsize hidden sm:inline-flex" role="group" aria-label="גודל הכתב"><button onClick=${() => bumpTz(-0.1)} aria-label="הקטנת הכתב" disabled=${tz <= 1}>א−</button><span>${Math.round(tz * 100)}%</span><button onClick=${() => bumpTz(0.1)} aria-label="הגדלת הכתב" disabled=${tz >= 1.7}>א+</button></span>
-            <button className="tbtn" aria-pressed=${focusMode} onClick=${() => setFocusMode(f => !f)} title="הסתרת רשימת ההרצאות כדי לקבל יותר מקום לתוכן"><${Icon} name="eye" size=${15} /><span className="hidden md:inline">מצב התמקדות</span></button>
             <${ExportSite} />
             <button className="tbtn" aria-pressed=${isFs} onClick=${toggleFs} title="מסך מלא של הדפדפן"><${Icon} name=${isFs ? 'shrink' : 'expand'} size=${15} /><span className="hidden md:inline">${isFs ? 'יציאה ממסך מלא' : 'מסך מלא'}</span></button>
             <span className="xp mono hidden sm:inline-flex gap-1"><b>${progress.xp}</b> XP</span>

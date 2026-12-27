@@ -1,0 +1,227 @@
+{
+ "files": [
+  {
+   "kind": "lecture",
+   "title": "L6 · Assembly II",
+   "section": "6 - Assembly II",
+   "url": "https://github.com/yoeldavi/course-materials/blob/main/computer-systems/lectures/L6%20-%20Assembly%20II.pdf",
+   "added": "2026-12-27"
+  },
+  {
+   "kind": "lecture",
+   "title": "L6 נספח · Multiply & Divide",
+   "section": "6 - Assembly II",
+   "url": "https://github.com/yoeldavi/course-materials/blob/main/computer-systems/lectures/L6%20-%20Supplementary%20-%20Multiply%20Divide.pdf",
+   "added": "2026-12-27"
+  },
+  {
+   "kind": "lecture",
+   "title": "L6 נספח · Nested Arrays",
+   "section": "6 - Assembly II",
+   "url": "https://github.com/yoeldavi/course-materials/blob/main/computer-systems/lectures/L6%20-%20Supplementary%20-%20Nested%20Arrays.pdf",
+   "added": "2026-12-27"
+  },
+  {
+   "kind": "exercise",
+   "title": "HW1",
+   "section": "Homeworks",
+   "url": "https://github.com/yoeldavi/course-materials/blob/main/computer-systems/assignments/HW1.pdf",
+   "added": "2026-12-27"
+  },
+  {
+   "kind": "exercise",
+   "title": "HW2",
+   "section": "Homeworks",
+   "url": "https://github.com/yoeldavi/course-materials/blob/main/computer-systems/assignments/HW2.pdf",
+   "added": "2026-12-27"
+  },
+  {
+   "kind": "exercise",
+   "title": "HW3",
+   "section": "Homeworks",
+   "url": "https://github.com/yoeldavi/course-materials/blob/main/computer-systems/assignments/HW3.pdf",
+   "added": "2026-12-27"
+  },
+  {
+   "kind": "exercise",
+   "title": "HW3 · Q1.asm",
+   "section": "Homeworks",
+   "url": "https://github.com/yoeldavi/course-materials/blob/main/computer-systems/assignments/HW3-code/Q1.asm",
+   "added": "2026-12-27"
+  },
+  {
+   "kind": "exercise",
+   "title": "HW3 · Q2.asm",
+   "section": "Homeworks",
+   "url": "https://github.com/yoeldavi/course-materials/blob/main/computer-systems/assignments/HW3-code/Q2.asm",
+   "added": "2026-12-27"
+  },
+  {
+   "kind": "exercise",
+   "title": "HW3 · Q3.asm",
+   "section": "Homeworks",
+   "url": "https://github.com/yoeldavi/course-materials/blob/main/computer-systems/assignments/HW3-code/Q3.asm",
+   "added": "2026-12-27"
+  },
+  {
+   "kind": "exercise",
+   "title": "HW3 · Q4.asm",
+   "section": "Homeworks",
+   "url": "https://github.com/yoeldavi/course-materials/blob/main/computer-systems/assignments/HW3-code/Q4.asm",
+   "added": "2026-12-27"
+  },
+  {
+   "kind": "exercise",
+   "title": "HW4",
+   "section": "Homeworks",
+   "url": "https://github.com/yoeldavi/course-materials/blob/main/computer-systems/assignments/HW4.pdf",
+   "added": "2026-12-27"
+  },
+  {
+   "kind": "exercise",
+   "title": "HW5",
+   "section": "Homeworks",
+   "url": "https://github.com/yoeldavi/course-materials/blob/main/computer-systems/assignments/HW5.pdf",
+   "added": "2026-12-27"
+  },
+  {
+   "kind": "exercise",
+   "title": "תרגול 5 · arithmetic_skeleton.asm",
+   "section": "5 - Assembly I",
+   "url": "https://github.com/yoeldavi/course-materials/blob/main/computer-systems/tutorials/tut5-code/arithmetic_skeleton.asm",
+   "added": "2026-12-27"
+  },
+  {
+   "kind": "exercise",
+   "title": "תרגול 5 · array_skeleton.asm",
+   "section": "5 - Assembly I",
+   "url": "https://github.com/yoeldavi/course-materials/blob/main/computer-systems/tutorials/tut5-code/array_skeleton.asm",
+   "added": "2026-12-27"
+  },
+  {
+   "kind": "exercise",
+   "title": "תרגול 5 · helloworld_skeleton.asm",
+   "section": "5 - Assembly I",
+   "url": "https://github.com/yoeldavi/course-materials/blob/main/computer-systems/tutorials/tut5-code/helloworld_skeleton.asm",
+   "added": "2026-12-27"
+  },
+  {
+   "kind": "exercise",
+   "title": "תרגול 5 · jumps_skeleton.asm",
+   "section": "5 - Assembly I",
+   "url": "https://github.com/yoeldavi/course-materials/blob/main/computer-systems/tutorials/tut5-code/jumps_skeleton.asm",
+   "added": "2026-12-27"
+  },
+  {
+   "kind": "exercise",
+   "title": "תרגול 5 · arithmetic_print_bad.asm",
+   "section": "5 - Assembly I",
+   "url": "https://github.com/yoeldavi/course-materials/blob/main/computer-systems/tutorials/tut5-code/arithmetic_print_bad.asm",
+   "added": "2026-12-27"
+  },
+  {
+   "kind": "exercise",
+   "title": "תרגול 5 · arithmetic_print_good_not_yet.asm",
+   "section": "5 - Assembly I",
+   "url": "https://github.com/yoeldavi/course-materials/blob/main/computer-systems/tutorials/tut5-code/arithmetic_print_good_not_yet.asm",
+   "added": "2026-12-27"
+  },
+  {
+   "kind": "exercise",
+   "title": "תרגול 5 · arithmetic_print_great_success.asm",
+   "section": "5 - Assembly I",
+   "url": "https://github.com/yoeldavi/course-materials/blob/main/computer-systems/tutorials/tut5-code/arithmetic_print_great_success.asm",
+   "added": "2026-12-27"
+  },
+  {
+   "kind": "exercise",
+   "title": "תרגול 5 · array_manipulation.asm",
+   "section": "5 - Assembly I",
+   "url": "https://github.com/yoeldavi/course-materials/blob/main/computer-systems/tutorials/tut5-code/array_manipulation.asm",
+   "added": "2026-12-27"
+  },
+  {
+   "kind": "exercise",
+   "title": "תרגול 5 · helloworld.asm",
+   "section": "5 - Assembly I",
+   "url": "https://github.com/yoeldavi/course-materials/blob/main/computer-systems/tutorials/tut5-code/helloworld.asm",
+   "added": "2026-12-27"
+  },
+  {
+   "kind": "exercise",
+   "title": "תרגול 5 · jumps.asm",
+   "section": "5 - Assembly I",
+   "url": "https://github.com/yoeldavi/course-materials/blob/main/computer-systems/tutorials/tut5-code/jumps.asm",
+   "added": "2026-12-27"
+  },
+  {
+   "kind": "exercise",
+   "title": "תרגול 9 · interruptIO.asm",
+   "section": "9 - External Devices",
+   "url": "https://github.com/yoeldavi/course-materials/blob/main/computer-systems/tutorials/tut9-code/interruptIO.asm",
+   "added": "2026-12-27"
+  },
+  {
+   "kind": "exercise",
+   "title": "תרגול 9 · programmedIO.asm",
+   "section": "9 - External Devices",
+   "url": "https://github.com/yoeldavi/course-materials/blob/main/computer-systems/tutorials/tut9-code/programmedIO.asm",
+   "added": "2026-12-27"
+  },
+  {
+   "kind": "exam",
+   "title": "בוחן אמצע 2026–2027 · פתרון",
+   "section": "Exam Resources",
+   "url": "https://github.com/yoeldavi/course-materials/blob/main/computer-systems/exams/midterm-2026-2027-solution.pdf",
+   "added": "2026-12-27"
+  },
+  {
+   "kind": "exam",
+   "title": "בוחן אמצע 2025–2026 · ללא פתרון",
+   "section": "Exam Resources",
+   "url": "https://github.com/yoeldavi/course-materials/blob/main/computer-systems/exams/midterm-2025-2026.pdf",
+   "added": "2026-12-27"
+  },
+  {
+   "kind": "exam",
+   "title": "בוחן אמצע 2024–2025 · פתרון",
+   "section": "Exam Resources",
+   "url": "https://github.com/yoeldavi/course-materials/blob/main/computer-systems/exams/midterm-2024-2025-solution.pdf",
+   "added": "2026-12-27"
+  },
+  {
+   "kind": "exam",
+   "title": "בוחן אמצע 2022–2023 · פתרון",
+   "section": "Exam Resources",
+   "url": "https://github.com/yoeldavi/course-materials/blob/main/computer-systems/exams/midterm-2022-2023-solution.pdf",
+   "added": "2026-12-27"
+  },
+  {
+   "kind": "exam",
+   "title": "דף נוסחאות לבוחן האמצע",
+   "section": "Exam Resources",
+   "url": "https://github.com/yoeldavi/course-materials/blob/main/computer-systems/exams/midterm-equation-sheet.pdf",
+   "added": "2026-12-27"
+  }
+ ],
+ "tabs": [
+  {
+   "tab": "שקפים וסיכום",
+   "kinds": [
+    "lecture"
+   ]
+  },
+  {
+   "tab": "תרגול",
+   "kinds": [
+    "exercise"
+   ]
+  },
+  {
+   "tab": "זירת המבחן",
+   "kinds": [
+    "exam"
+   ]
+  }
+ ]
+}

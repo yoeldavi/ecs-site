@@ -2,6 +2,20 @@
  "files": [
   {
    "kind": "lecture",
+   "title": "L10 · Ports, Secondary Storage, Cache",
+   "section": "10 - Ports, Storage, Cache",
+   "url": "https://github.com/yoeldavi/course-materials/blob/main/computer-systems/lectures/L10%20-%20Ports%20Secondary%20Storage%20Cache%20%282027%29.pdf",
+   "added": "2026-12-30"
+  },
+  {
+   "kind": "exercise",
+   "title": "תרגול 10 · זיהוי שגיאות, Cache ו-USB",
+   "section": "10 - Ports, Storage, Cache",
+   "url": "https://github.com/yoeldavi/course-materials/blob/main/computer-systems/tutorials/%D7%AA%D7%A8%D7%92%D7%95%D7%9C%2010.pdf",
+   "added": "2026-12-30"
+  },
+  {
+   "kind": "lecture",
    "title": "L6 · Assembly II",
    "section": "6 - Assembly II",
    "url": "https://github.com/yoeldavi/course-materials/blob/main/computer-systems/lectures/L6%20-%20Assembly%20II.pdf",
